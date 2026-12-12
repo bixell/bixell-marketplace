@@ -1,0 +1,17 @@
+{
+  "name": "ollo",
+  "description": "Ollo: 26 bootable agents, Alpha to Zulu. The session runs as Alpha, the chief orchestrator, booting only the call-sign agents a mission needs as nested sessions, with independent verification and a release gate; a live, read-only amber orb on localhost shows them all, with connectors on the rim, a time ring and an event terminal.",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": {
+    "name": "Bixell"
+  },
+  "keywords": [
+    "agents",
+    "call-signs",
+    "multi-agent",
+    "office",
+    "orchestration",
+    "visualization"
+  ]
+}

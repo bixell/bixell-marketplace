@@ -10,6 +10,13 @@
       "description": "Boot an Office of Claude agents run by Michael, the orchestrator.",
       "version": "0.1.0",
       "license": "MIT"
+    },
+    {
+      "name": "ollo",
+      "source": "./plugins/ollo",
+      "description": "A live, read-only localhost orb of a Claude Code session and every agent under it.",
+      "version": "0.1.0",
+      "license": "MIT"
     }
   ],
   "metadata": {

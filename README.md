@@ -5,6 +5,7 @@ Claude Code plugins from Bixell.
 | Plugin | What it does |
 |---|---|
 | [branch-manager](plugins/branch-manager) | Boots an Office of Claude agents run by Michael, the orchestrator. |
+| [ollo](plugins/ollo) | A live, read-only localhost orb of a session and every agent under it. |
 
 ## Install
 
