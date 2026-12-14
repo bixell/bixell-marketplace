@@ -199,7 +199,8 @@ const app=$('app'),cv=$('orb'),ctx=cv.getContext('2d');
 
 // ---------- state from the server ----------
 let S=null,recv=0,root=Q.get('root')||'',first=true,offline=false,lastKey='';
-const tnow=()=>S?S.now+(performance.now()-recv):Date.now();
+let deadA=0,deadT=null;
+const tnow=()=>S?S.now+((deadT??performance.now())-recv):Date.now();
 let mode='live',tint=AMB,WAVE=null,pendingFocus=null,sceneA=1,fadeA=null;
 const PORTS=new Map(),AG=new Map(),CALLDR=new Map();
 let seenEv=new Set(),RETRY0=new Map();
@@ -735,6 +736,7 @@ const layerOf=t=>{const h=POS.get(t);return h?h.layer:null};
 let rafId=0,lastNow=performance.now(),tapLbl=null,rowTgt=null,depthA=1;
 function wake(){if(!rafId&&!document.hidden)rafId=requestAnimationFrame(frame)}
 function frame(nowP){rafId=0;const dt=Math.min(.05,(nowP-lastNow)/1000);lastNow=nowP;ANIM=false;
+  const dead=stopped();if(!dead)deadT=null;else if(deadT==null)deadT=performance.now();deadA=RM?+dead:clamp(deadA+(dead?dt/1.5:-dt/.5));
   if(camA){const u=Math.min(1,(nowP-camA.t0)/camA.ms),e=1-(1-u)**3,a=camA.from,b=camA.to;cam.z=Math.exp(Math.log(a.z)+(Math.log(b.z)-Math.log(a.z))*e);cam.x=a.x+(b.x-a.x)*e;cam.y=a.y+(b.y-a.y)*e;if(u>=1)camA=null;ANIM=true}
   if(vel&&!dragging){const k=K(),v=viewOf([cam.x,cam.y]),L=lim(cam.z),out=Math.abs(v[0])>L[0]+.5/k||Math.abs(v[1])>L[1]+.5/k;
     setPanView([v[0]-vel[0]*dt/k,v[1]-vel[1]*dt/k],false);const dec=Math.exp(-dt*(out?14:3.2));vel=[vel[0]*dec,vel[1]*dec];ANIM=true;
@@ -743,8 +745,9 @@ function frame(nowP){rafId=0;const dt=Math.min(.05,(nowP-lastNow)/1000);lastNow=
   if(fadeA){const u=RM?1:Math.min(1,(nowP-fadeA.t0)/fadeA.ms);sceneA=fadeA.from+(fadeA.to-fadeA.from)*u;if(u>=1)fadeA=null;else ANIM=true}
   for(const k of LK){const tg=OFF.has(k)?0:1;if(LA[k]!==tg){if(RM)LA[k]=tg;else{LA[k]=tg>LA[k]?Math.min(1,LA[k]+dt/.2):Math.max(0,LA[k]-dt/.2);ANIM=true}}}
   if(REV){if(performance.now()>REV.until)REV=null;else ANIM=true}
-  if(S){stepRim(dt);stepAgents(dt,tnow());cueTick(nowP)}
+  if(S){stepRim(dt);stepAgents(dead?0:dt,tnow());cueTick(nowP)}
   upd();render(nowP);
+  if(dead&&deadA>=1&&!camA&&!vel&&!tiltA&&!fadeA)ANIM=false;else if(deadA>0)ANIM=true;
   if(ANIM||dragging)wake()}
 function render(nowP){
   const W=cv.width,H=cv.height;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -757,7 +760,7 @@ function render(nowP){
     if(lay('helpers')>.5)for(const d of AG.values()){if(!d.a||d.a.kind!=='session'||d.al<.5||!d.pos)continue;const s=P(d.pos[0],d.pos[1]),rr=(satR(d.a,true)+.062)*PC.k/ss,dc=Math.hypot(s[0]-c[0],s[1]-c[1])/ss;if(dc<.35&&(!best||rr>best.rr))best={id:d.a.id,rr}}
     if(best&&best.rr>.3){depthA=1-clamp((best.rr-.3)/.15);if(best.rr>=.45){enterChild(best.id);return}}
     else if(cam.z<.95&&S.trail&&S.trail.length>1){depthA=clamp((cam.z-.78)/.17);if(cam.z<=.79){exitChild();return}}}
-  ctx.globalAlpha=sceneA*depthA;ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.globalAlpha=sceneA*depthA*(1-.78*deadA);ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
   const t=tint,act={make:0,look:0,shared:0,speak:0};for(const c of S.calls)if(c.t1==null)act[c.fx]=(act[c.fx]||0)+1;const lv=n=>Math.min(2,n||0);
   const ring0=(r,a,w,dash,gl)=>sp(warc(0,0,r,0,TAU),t,a,w,dash,gl);
   ring0(FX.mac.make,.2+.2*lv(act.make),1,[2,4],.1+.35*lv(act.make));ring0(RIN,.13+.12*lv(act.look),1,null,.1);ring0(ROUT,.13+.25*lv(act.shared),1,null,.1);ring0(FX.world.speak,.12+.25*lv(act.speak),1,[4,6],.1);
@@ -829,16 +832,18 @@ function sync(s,raw){
   const busy=new Map();for(const c of [...s.calls].sort((a,b)=>a.t0-b.t0)){if(CALLDR.has(c.id))continue;
     const key=c.port+'|'+c.fx,live=s.calls.filter(x=>x.port===c.port&&x.fx===c.fx&&x.t1==null&&x.t0<c.t0&&x.id!==c.id).length;CALLDR.set(c.id,c.t1==null?Math.min(live,2)*.035:0)}
   for(const e of s.events||[])if(!seenEv.has(e.id)){seenEv.add(e.id);if(wasFirst)continue;const c=cueFromEvent(e);if(c)pushCue(c)}
-  if(pendingFocus){const d=AG.get(pendingFocus);agentTargets(s.now);for(const x of AG.values()){x.ang=x.tAng;x.dist=x.tDist}stepAgents(0,s.now);
-    if(d&&d.pos){const z=clamp(.28*shortSide()/((satR(d.a,true)+.062)*kFit),1,maxZ());cam={z,x:d.pos[0],y:d.pos[1]}}else cam={z:1,x:0,y:0};
+  if(pendingFocus){agentTargets(s.now);for(const x of AG.values()){x.ang=x.tAng;x.a3=x.tA3;x.dist=x.tDist}stepAgents(0,s.now);
+    cam={z:1,x:0,y:0};/* coming back out shows the whole orb */
     pendingFocus=null;sceneA=0;fadeA={from:0,to:1,t0:performance.now(),ms:300}}
   if(wasFirst&&fadeA==null&&sceneA<1){sceneA=0;fadeA={from:0,to:1,t0:performance.now(),ms:300}}
   first=false;offline=false;renderHeader();if(changed)markLog();wake()}
-let pollTimer=null,polling=false;
+let pollTimer=null,polling=false,okAt=0;
+// no answer for 4 seconds: the orb dims and stands still, clocks included, so a stopped Ollo never looks alive; it picks up again with the next answer
+const stopped=()=>offline&&performance.now()-okAt>4000;
 async function poll(){clearTimeout(pollTimer);if(document.hidden)return;const asked=root;polling=true;
-  try{const r=await fetch('/api/state'+(asked?'?root='+encodeURIComponent(asked):''),{cache:'no-store'});if(!r.ok)throw new Error(String(r.status));const txt=await r.text(),s=JSON.parse(txt);
+  try{const r=await fetch('/api/state'+(asked?'?root='+encodeURIComponent(asked):''),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});if(!r.ok)throw new Error(String(r.status));const txt=await r.text(),s=JSON.parse(txt);okAt=performance.now();deadT=null;
     if(asked===root){if(!root&&s.root){root=s.root;history.replaceState(history.state,'',urlFor(root))}sync(s,txt.replace(/"now":\d+,?/,''))}}
-  catch(e){if(!offline){offline=true;stHTML='';$('st').innerHTML='<span class="off">offline · is the server still running?</span>'}}
+  catch(e){if(!offline){offline=true;stHTML='';$('st').innerHTML='<span class="off">offline · is the server still running?</span>'}if(deadA<1)wake()}
   polling=false;pollTimer=setTimeout(poll,1000)}
 const pollNow=()=>{clearTimeout(pollTimer);poll()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(pollTimer);if(rafId){cancelAnimationFrame(rafId);rafId=0}}else{pollNow();wake()}});
@@ -996,7 +1001,7 @@ addEventListener('resize',()=>{layout();settle()});
 requestAnimationFrame(()=>requestAnimationFrame(()=>app.classList.remove('init')));
 poll();wake();
 // test hooks for automated checks only, inert unless ?test=1
-if(TEST)window.__ollo={state:()=>({z:+cam.z.toFixed(2),x:+cam.x.toFixed(3),y:+cam.y.toFixed(3),tilt:+tilt.toFixed(2),root,tap:tapLbl,labels:[...LB.values()].map(d=>d.textContent),markers:[...MK.keys()],off:[...OFF],sheet,logOpen,anim:ANIM}),
+if(TEST)window.__ollo={state:()=>({z:+cam.z.toFixed(2),x:+cam.x.toFixed(3),y:+cam.y.toFixed(3),tilt:+tilt.toFixed(2),root,tap:tapLbl,labels:[...LB.values()].map(d=>d.textContent),markers:[...MK.keys()],off:[...OFF],sheet,logOpen,anim:ANIM,dead:+deadA.toFixed(2)}),
   at:t=>{const h=POS.get(t);return h?[Math.round(h.x),Math.round(h.y)]:null},targets:()=>[...POS.keys()],
   cam:(z,x,y)=>{cam={z,x,y};wake()},tap:(x,y)=>{onTap(x,y,performance.now()+1e4);wake()},row:i=>rowTap(i),tilt:t=>tiltTo(t,t?-.35:0)};
 })();

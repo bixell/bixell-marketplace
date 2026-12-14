@@ -43,6 +43,7 @@ Claude starts the server in the background, gives you two links (`http://localho
 | Blue | Waiting on you: an open question, a plan to approve, or an unanswered wrap-up question |
 | Red with an X | That call or agent failed |
 | Ring around the sphere | Remote Control is connected |
+| Whole orb dim and still | Ollo's server has stopped answering; it wakes up again by itself |
 | Silver orb | The core session is in plan mode; amber is any other permission mode |
 | Tilted ring | Time: what just happened on one side of now, wake-ups and schedules on the other |
 

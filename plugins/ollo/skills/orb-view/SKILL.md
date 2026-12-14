@@ -63,6 +63,7 @@ Agents stand side by side next to the tool they use and make room for each other
 | Dim agent, dashed agent | idle (quiet for a while), away (longer) |
 | Blue agent, blue core | waiting on the person: an open question, a plan to approve, or an unanswered wrap-up question |
 | Ring around the core sphere | Remote Control is connected |
+| Whole orb dim and still | the server has stopped answering; start it again |
 | Silver orb | the core session is in plan mode (read only); amber is any other permission mode |
 | Tilted ring | time: what happened on one side of now, wake-ups and schedules on the other |
 | `you` lines in the log | approvals the person gave by hand, read after the fact |
