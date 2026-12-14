@@ -5,7 +5,7 @@ description: Start Ollo, a live, read-only localhost page that draws one Claude 
 
 # Ollo
 
-A zero-dependency Node server (`scripts/server.js`) and one page (`scripts/index.html`), built the same way as the Office View.
+A zero-dependency Node server (`scripts/server.js`, with `scripts/ring.js` for the connectors) and one page (`scripts/public/`). It opens flat; the 3D button tilts it.
 
 The server only **reads**:
 - the desktop app's session metadata in `~/Library/Application Support/Claude/claude-code-sessions` (titles, nesting, permission mode, connector names);
@@ -13,7 +13,7 @@ The server only **reads**:
 - each session's subagent transcripts and their `.meta.json` in `~/.claude/projects/<project>/<session>/subagents`;
 - MCP server **names only** from Claude Code's config: `~/.claude.json` (`mcpServers`, top level and for the session's folder), the session folder's `.mcp.json`, `~/.claude/settings.json` and the folder's `.claude/settings.json` (`enabledPlugins`), `~/.claude/plugins/installed_plugins.json`, and each enabled plugin's `.mcp.json` / `.claude-plugin/plugin.json`. Env values, headers, args, tokens and URLs are dropped as soon as a file is parsed and are never kept or sent.
 
-It never writes anything, never messages anyone, and never approves anything.
+It never writes anything, never messages anyone, and never approves anything. Text that looks like a password, key or token is blanked before it reaches the page, and the rows that hold full prompts are skipped.
 
 ## Start it
 
@@ -36,29 +36,35 @@ It never writes anything, never messages anyone, and never approves anything.
 
    If the server was started with `ORB_LAN=0`, give only the Mac link.
 4. Optional URL parameters: `?root=<session id>` picks the core; `?log=1` opens the event terminal.
-5. Zooming: the person can double-click a session satellite to zoom into its own orb, then use the breadcrumb, Escape or the browser's back button to come out. A `?root=` link to a nested session opens zoomed in, with the breadcrumb built from its parents.
+5. Moving around: the view moves only under the person's hand. Pinch or scroll to zoom, drag to pan, two fingers up or down to tilt, double-tap to reset. Tapping a session satellite opens its own orb; the breadcrumb, Escape or the browser's back button comes out again. A `?root=` link to a nested session opens zoomed in, with the breadcrumb built from its parents.
 
 ## Who appears
 
 The core is the chosen session. In orbit:
-- **Satellites with a dotted outer ring**: sessions started from it (`start_session`, Office hires), down the chain. A hire's own subagents and hires orbit it as moons.
+- **Session satellites**: sessions started from it (`start_session`, Office hires), down the chain. A hire's own subagents and hires orbit it as moons.
 - **Plain satellites and moons**: subagents (Agent tool calls) of any of those sessions, nested as deep as they go.
 
-Archived sessions, `ORB_HIDE` ids and sessions quiet for over 3 hours leave the orb. A finished subagent reports back with a pulse and disappears.
+Archived sessions, `ORB_HIDE` ids and sessions quiet for over 3 hours leave the orb. A finished subagent reports back and leaves.
+
+Agents stand side by side next to the tool they use and make room for each other. A call-sign agent shows its letter; names appear only on a tap or hover.
 
 ## What the orb means (keep it truthful)
 
 | On screen | Means |
 |---|---|
-| Arc on a connector's sector | a real tool call, live until its result comes back |
-| Arc distance from the core | reach: make locally, read, change shared systems, message people |
-| Red arc with an X, X on a port | that call returned an error |
-| Helper with three turning ticks | its transcript was written in the last 30 s (sessions) or 90 s (subagents) |
-| Dim helper, dashed helper | idle (quiet 30 s to 15 min), away (15 min to 3 h) |
-| Blue helper, blue core halo | waiting on the person: an open AskUserQuestion or ExitPlanMode, or a wrap-up question nobody has answered |
-| Plan rings in the core | the core session's own task list (`update_plan`), steps done and in progress |
+| Inner ring of connectors | this Mac: files, shell, builds, the simulator, servers that only run here |
+| Outer ring of connectors | the world: GitHub, web, browsers, artifacts, every connector the account provides |
+| Arc beside a connector | a real tool call, live until its result comes back; longer means it ran longer |
+| Arc sinking under its connector (3D) | a finished call; depth is how long ago it ended, gone after 90 seconds |
+| A connector's icon | it is in use now (or was tapped) |
+| Red arc with an X, X on a connector | that call returned an error |
+| Hoops on an agent, one to four | its model: Haiku, Sonnet, Opus, Fable |
+| Agent with three turning ticks | it is working |
+| Dim agent, dashed agent | idle (quiet for a while), away (longer) |
+| Blue agent, blue core | waiting on the person: an open question, a plan to approve, or an unanswered wrap-up question |
+| Ring around the core sphere | Remote Control is connected |
 | Silver orb | the core session is in plan mode (read only); amber is any other permission mode |
-| Beads on the time ring | helper launches and triggers below the horizon (past), wake-ups above it (future) |
-| `you` lines in the terminal | approvals the person gave by hand, read after the fact |
+| Tilted ring | time: what happened on one side of now, wake-ups and schedules on the other |
+| `you` lines in the log | approvals the person gave by hand, read after the fact |
 
 The server cannot see a permission prompt while it is open, only the decision once made. Approvals happen in the app, never in the orb.

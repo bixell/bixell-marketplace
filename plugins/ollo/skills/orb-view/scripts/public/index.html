@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#110b05">
+<title>Ollo</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#110b05;--line:#3a2a17;--ink:#f3e6d3;--mute:#b39c80;--amb:#ffa83a;--sil:#e4dccc;--blue:#8cc8ff;--red:#f08f7e;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --dh:38vh;--dv:0px;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden;height:100vh;height:100dvh}
+button,select,[role=separator]{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+[hidden]{display:none!important}
+.app{position:fixed;inset:0;overflow:hidden}
+#orb{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#orb:active{cursor:grabbing}
+.hdr{position:absolute;top:calc(var(--sat) + 8px);left:50%;width:min(560px,calc(100vw - var(--sal) - var(--sar) - 24px));display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute);z-index:7;pointer-events:none;
+  background:rgba(17,11,5,.95);border:1px solid var(--line);border-radius:14px;padding:12px 12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5);
+  transform:translate(-50%,calc(-100% - var(--sat) - 20px));opacity:0;transition:transform .28s ease,opacity .2s ease}
+.app.hdr-open .hdr{transform:translate(-50%,0);opacity:1}
+.app:not(.hdr-open) .hdr *{pointer-events:none!important}
+.htab{position:absolute;top:calc(var(--sat) + 2px);left:50%;transform:translateX(-50%);z-index:8;width:72px;height:30px;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.htab::before{content:"";width:40px;height:5px;border-radius:3px;background:rgba(201,170,120,.45)}
+.htab i{width:7px;height:7px;border-radius:50%;display:none}
+.htab.you i{display:block;background:var(--blue,#8cc8ff)}.htab.err i{display:block;background:var(--red)}
+.app.hdr-open .htab{top:auto;bottom:auto}
+.app.hdr-open .htab{opacity:0;pointer-events:none}
+.hrow{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.hdr .hrow>*,.hdr .tot{pointer-events:auto}
+.hdr select{font:inherit;color:var(--ink);background:#150e07;border:1px solid var(--line);border-radius:8px;min-height:36px;padding:0 10px;max-width:min(360px,62vw)}
+.st{background:rgba(17,11,5,.86);border-radius:6px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.st b{color:var(--amb);font-weight:500}
+.mode-plan .st b{color:var(--sil)}
+.st .you,.mode-plan .st b.you{color:var(--blue)}
+.st .off{color:var(--red)}
+.tot{font:12px var(--mono);color:var(--mute);background:rgba(17,11,5,.86);border-radius:6px;padding:1px 6px;align-self:flex-start}
+.crumbs{display:flex;align-items:center;gap:2px}
+.crumbs button{font:inherit;color:var(--mute);background:none;border:0;min-height:36px;padding:0 6px;border-radius:6px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumbs button:hover{color:var(--ink);background:#1d140a}
+.crumbs span{color:var(--ink);padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+#tip{position:absolute;left:0;top:0;pointer-events:none;transform:translate(-50%,-170%);background:#1b130a;border:1px solid var(--line);color:var(--ink);font-size:13px;padding:4px 10px;border-radius:8px;white-space:nowrap;max-width:480px;overflow:hidden;text-overflow:ellipsis;z-index:8}
+#labels{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;font:500 14px/1.25 system-ui,sans-serif;color:var(--ink);white-space:nowrap;letter-spacing:.01em;background:rgba(17,11,5,.82);border-radius:4px;padding:1px 5px;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;will-change:transform}
+.lbl.you{color:var(--blue)}.lbl.err{color:var(--red)}.lbl.name{font-weight:600}
+.mk{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;padding:0;background:none;z-index:4;display:grid;place-items:center}
+.mk svg{width:22px;height:22px;overflow:visible}
+@media (prefers-reduced-motion:no-preference){.mk.ping svg{animation:ping .5s ease-in-out 3 alternate}@keyframes ping{to{transform:scale(1.35)}}}
+.bar{position:absolute;left:0;right:0;bottom:calc(var(--dv) + var(--sab) + 12px);display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px;z-index:6;pointer-events:none;transition:bottom .3s ease}
+.bar>*{pointer-events:auto}
+.grp{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.grp button{width:48px;height:48px;display:grid;place-items:center;border:0;background:transparent;color:var(--mute)}
+.grp button+button{border-left:1px solid var(--line)}
+.grp button:hover{color:var(--ink);background:#1d140a}
+.grp button[aria-pressed=true],.grp button[aria-expanded=true]{background:#3a2810;color:var(--amb)}
+.mode-plan .grp button[aria-pressed=true],.mode-plan .grp button[aria-expanded=true]{background:#2a2722;color:var(--sil)}
+/* layers: a popover on desktop, a short sheet on phones */
+.lp{position:absolute;z-index:7;background:#0d0804;border:1px solid var(--line);border-radius:12px;padding:8px;width:300px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.lp h2{font:600 12px/1.4 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8a755c;margin:2px 6px 6px}
+.lp ul{list-style:none;margin:0;padding:0}
+.lp li button{width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) 34px;align-items:center;gap:8px;min-height:40px;padding:2px 6px;background:none;border:0;border-radius:8px;color:var(--ink);font:14px system-ui,sans-serif;text-align:left}
+.lp li button:hover{background:#1d140a}
+.lp li button[aria-checked=false]{color:#8a755c}
+.lp li svg.smp{width:32px;height:22px;color:var(--amb)}
+.mode-plan .lp li svg.smp{color:var(--sil)}
+.lp li button[aria-checked=false] svg.smp{opacity:.35}
+.sw{width:30px;height:18px;border-radius:9px;border:1px solid #5a4024;position:relative;background:#3a2810}
+.sw::after{content:"";position:absolute;top:2px;left:14px;width:12px;height:12px;border-radius:50%;background:var(--amb);transition:left .2s}
+button[aria-checked=false] .sw{background:none;border-color:var(--line)}
+button[aria-checked=false] .sw::after{left:2px;background:#6f5b44}
+.lp p{margin:6px 6px 2px;font-size:12px;color:#8a755c}
+/* the event log: a drawer over the orb, text only */
+.drawer{position:absolute;left:0;right:0;bottom:0;height:calc(var(--dh) + var(--sab));padding-bottom:var(--sab);transform:translateY(101%);transition:transform .3s ease,height .3s ease;background:#0a0603;border-top:1px solid var(--line);border-radius:12px 12px 0 0;display:flex;flex-direction:column;z-index:5;font:12.5px/1.6 var(--mono);color:#e9dcc6;visibility:hidden}
+.app.log .drawer{transform:none;visibility:visible}
+.app.drag .drawer,.app.drag .bar{transition:none}
+.app.init .drawer,.app.init .bar{transition:none!important}
+.handle{flex:none;height:22px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
+.handle::before{content:"";width:40px;height:4px;border-radius:2px;background:#4a361e}
+.handle:hover::before,.handle:focus-visible::before{background:#6a4d2a}
+.thead{padding:0 12px 10px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.trow{display:flex;align-items:center;gap:8px}
+.trow .pr{color:var(--mute);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb,.pill{font:inherit;min-height:32px;border-radius:6px;border:1px solid var(--line);background:#150e07;color:#e9dcc6;padding:0 8px}
+.tb{width:32px;padding:0;display:grid;place-items:center;color:var(--mute)}
+.tb:hover{color:#e9dcc6}
+.tb[aria-pressed=true]{color:var(--amb);border-color:#5a4024}
+.pill{color:var(--amb);border-color:#5a4024}
+#fbox{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#chips{display:flex;flex-wrap:wrap;gap:5px}
+#chips button{font:inherit;font-size:12px;min-height:28px;padding:0 7px;border-radius:5px;border:1px solid var(--line);background:none;color:#6f5b44;display:inline-flex;gap:5px;align-items:center}
+#chips button span{opacity:.7}
+#chips button[aria-pressed=true]{color:#e9dcc6;border-color:#5a4024;background:#1a1109}
+#agF{font:inherit;min-height:30px;border-radius:6px;border:1px solid var(--line);background:#150e07;color:#e9dcc6;padding:0 8px}
+#rows{flex:1;overflow:auto;margin:0;padding:8px 6px 12px;list-style:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#rows li.ln{align-items:start;display:grid;grid-template-columns:64px 92px minmax(0,108px) minmax(0,1fr);column-gap:12px;padding:3px 8px;border-radius:5px;line-height:1.55;max-width:1080px}
+#rows li.gap{margin-top:10px}
+#rows li.ln[data-t]{cursor:pointer}
+#rows li.ln:hover,#rows li.hl{background:#1c1309}
+#rows .empty{padding:3px 8px;color:#6f5b44}
+.tm{color:#6f5b44;font-variant-numeric:tabular-nums}
+.ag{font:inherit;line-height:inherit;background:none;border:0;padding:0;align-self:start;color:var(--amb);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mode-plan .ag{color:var(--sil)}
+.tx{color:#e9dcc6;overflow-wrap:anywhere}
+.dm{color:#8a755c}
+.ty{color:#8a755c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c-call{color:#ffc06a}.c-result{color:#cbb98c}.c-error{color:var(--red)!important}.c-you,.c-denied{color:var(--ink)}.c-spawn,.c-report{color:#f0cc90}.c-sched,.c-trigger{color:#c9a15a}.c-mode{color:var(--sil)}.c-msg{color:#ffd28a}.c-pr,.c-publish{color:#ffcf7a}
+.cur{color:var(--amb);padding:3px 8px}
+@media (max-width:699px),(max-height:519px){
+  .hdr{top:calc(var(--sat) + 8px);left:calc(var(--sal) + 10px);right:calc(var(--sar) + 10px);font-size:12px}
+  .hdr select{min-height:36px;font-size:13px;max-width:100%}
+  .tot{font-size:11px}
+  .hdr{top:calc(var(--sat) + 6px);left:50%;right:auto}
+  .bar{gap:12px}
+  .grp button{width:52px;height:52px}
+  .drawer{visibility:visible;transform:none;height:calc(var(--sh,26px) + var(--sab))}
+  .handle{height:26px}
+  #rows li.ln{grid-template-columns:56px 52px minmax(0,64px) minmax(0,1fr);column-gap:8px;padding:6px 6px;font-size:12px}
+  #chips button{min-height:32px}
+  .lp{left:0!important;right:0;bottom:0!important;top:auto!important;width:auto;border-radius:14px 14px 0 0;padding:10px 12px calc(var(--sab) + 12px);max-height:70dvh;overflow:auto}
+  .lp li button{min-height:44px}
+}
+@media (orientation:landscape) and (max-height:519px){
+  .bar{left:auto;right:calc(var(--sar) + 10px);top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;flex-wrap:nowrap;gap:10px}
+  .bar .grp{flex-direction:column}
+  .grp button{width:48px;height:48px}
+  .app:not(.log) .drawer{visibility:hidden}
+  .drawer{padding-right:calc(var(--sar) + 68px)}
+}
+@media (prefers-reduced-motion:no-preference){.cur{animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="mode-live">
+<div class="app init" id="app">
+  <canvas id="orb" role="img" aria-label="Agent orb: the chosen session at the core, its helpers in orbit, connectors on two rings: the inner one is this Mac, the outer one is the world outside it, grouped by kind."></canvas>
+  <div id="labels" aria-live="polite"></div>
+  <div id="tip" hidden></div>
+
+  <button class="htab" id="htab" aria-label="Show session and status" aria-expanded="false" aria-controls="hdr"><i></i></button>
+  <div class="hdr" id="hdr">
+    <div class="hrow">
+      <select id="rootSel" aria-label="Session at the core"></select>
+      <nav class="crumbs" id="crumbs" aria-label="Zoom path" hidden></nav>
+      <span class="st" id="st" aria-live="polite"></span>
+    </div>
+    <div class="tot" id="tot" hidden></div>
+  </div>
+
+  <div class="bar" id="bar">
+    <span class="grp"><button id="termBtn" title="Event log" aria-label="Event log" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15h4.5"/></svg></button></span>
+    <span class="grp" role="group" aria-label="View">
+      <button id="v2d" title="2D view" aria-label="2D view" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></button>
+      <button id="v3d" title="3D view" aria-label="3D view" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="7" rx="8.5" ry="3"/><path d="M3.5 12c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3M3.5 17c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3"/></svg></button>
+    </span>
+    <span class="grp"><button id="layBtn" title="Layers" aria-label="Layers" aria-expanded="false" aria-controls="lp"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 3 8l9 4.5L21 8z"/><path d="M3 12l9 4.5 9-4.5M3 16l9 4.5 9-4.5"/></svg></button></span>
+  </div>
+
+  <div class="lp" id="lp" role="dialog" aria-label="Layers" hidden>
+    <h2>Layers</h2>
+    <ul id="lpList"></ul>
+    <p>Waiting on you and errors always show.</p>
+  </div>
+
+  <aside class="drawer" id="drawer" aria-label="Event log">
+    <div class="handle" id="handle" role="separator" aria-orientation="horizontal" aria-label="Resize the event log" tabindex="0"></div>
+    <div class="thead">
+      <div class="trow"><span class="pr">$ agents events --follow</span><button class="pill" id="pill" title="Clear agent filter" hidden></button>
+        <button class="tb" id="fBtn" title="Filters" aria-label="Filters" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg></button>
+        <button class="tb" id="tClose" title="Close" aria-label="Close">×</button></div>
+      <div id="fbox"><div id="chips" role="group" aria-label="Event types"></div><select id="agF" aria-label="Filter by agent"></select></div>
+    </div>
+    <ol id="rows"></ol>
+  </aside>
+</div>
+
+<script src="/public/icons.js"></script>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const D=Math.PI/180,TAU=Math.PI*2;
+const AMB='255,168,58',SIL='228,220,204',BLUE='140,200,255',RED='224,96,79',MUTE='179,156,128',INK='243,230,211';
+const RMq=matchMedia('(prefers-reduced-motion: reduce)');let RM=RMq.matches;
+if(RMq.addEventListener)RMq.addEventListener('change',e=>{RM=e.matches;wake()});
+const Q=new URLSearchParams(location.search);
+const TEST=Q.get('test')==='1';
+/* two rings of connectors: the inner one is this Mac, the outer one the world, so distance from the core is how far the work reaches */
+const RIN=.72,ROUT=1.15,FX={mac:{make:.46,look:.57,shared:.61,speak:.61},world:{make:.91,look:.97,shared:1.03,speak:1.25}},rimR=p=>p.ring==='mac'?RIN:ROUT;
+const PLAIN=.07;
+const RT=1.4,TT=62*D,LOGD=Math.log10(1+86400);
+const phiOf=s=>Math.sign(s)*Math.PI*Math.log10(1+Math.min(86400,Math.abs(s)))/LOGD;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),lerp=(a,b,u)=>a+(b-a)*u,ease=u=>1-(1-clamp(u))**3;
+const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const f1=n=>Math.round(n*10)/10;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app=$('app'),cv=$('orb'),ctx=cv.getContext('2d');
+
+// ---------- state from the server ----------
+let S=null,recv=0,root=Q.get('root')||'',first=true,offline=false,lastKey='';
+const tnow=()=>S?S.now+(performance.now()-recv):Date.now();
+let mode='live',tint=AMB,WAVE=null,pendingFocus=null,sceneA=1,fadeA=null;
+const PORTS=new Map(),AG=new Map(),CALLDR=new Map();
+let seenEv=new Set(),RETRY0=new Map();
+
+// ---------- layers ----------
+const LAYERS=[['calls','Calls'],['helpers','Helpers'],['detail','Agent detail'],['health','Health'],['think','Thinking and replies'],['plan','Plan and standing context'],['outputs','Outputs'],['time','Time ring'],['rim','Rim detail'],['cues','Cues']];
+const LK=LAYERS.map(l=>l[0]);
+let OFF=new Set();
+try{const v=JSON.parse(localStorage.getItem('ollo.layers.off')||'[]');if(Array.isArray(v))v.forEach(k=>LK.includes(k)&&OFF.add(k))}catch(_){}
+if(Q.has('layers')){OFF=new Set((Q.get('layers')||'').split(',').filter(k=>LK.includes(k)))}
+const LA={};for(const k of LK)LA[k]=OFF.has(k)?0:1;
+let REV=null;// a log row's target shown briefly inside a hidden layer
+const revA=tgt=>{if(!REV||REV.tgt!==tgt)return 0;const left=REV.until-performance.now();return left<=0?0:clamp(left/300)};
+const lay=(k,tgt)=>Math.max(LA[k],tgt?revA(tgt):0);
+
+// ---------- camera (from the push model): nothing moves unless a hand moves it ----------
+let VW=1,VH=1,V={x:0,y:0,w:1,h:1},kFit=1,isM=false,sheet='closed',sheetLive=null,logOpen=Q.get('log')==='1',dpr=1;
+let cam={z:1,x:0,y:0},tilt=0,yaw=0,camA=null,vel=null,tiltA=null,dragging=false;
+const Vc=()=>[V.x+V.w/2,V.y+V.h/2];
+const K=()=>kFit*cam.z;
+const maxZ=()=>12/Math.max(.25,kFit/194.9);
+const shortSide=()=>Math.min(V.w,V.h);
+function Mx(){const pa=tilt*1.05,c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pa);return[c,-s,cp*s,cp*c]}
+const mul=(m,v)=>[m[0]*v[0]+m[1]*v[1],m[2]*v[0]+m[3]*v[1]];
+const inv=(m,v)=>{const det=m[0]*m[3]-m[1]*m[2]||1e-6;return[(m[3]*v[0]-m[1]*v[1])/det,(-m[2]*v[0]+m[0]*v[1])/det]};
+let PC=null;
+function upd(){const pa=tilt*1.05;PC={c:Math.cos(yaw),s:Math.sin(yaw),cp:Math.cos(pa),sp:Math.sin(pa),k:K(),o:Vc()}}
+function P(x,y,z=0){const dx=x-cam.x,dy=y-cam.y;return[PC.o[0]+PC.k*(PC.c*dx-PC.s*dy),PC.o[1]+PC.k*((PC.s*dx+PC.c*dy)*PC.cp-z*PC.sp)]}
+const toWorld=s=>{const c=Vc(),k=K(),d=inv(Mx(),[(s[0]-c[0])/k,(s[1]-c[1])/k]);return[cam.x+d[0],cam.y+d[1]]};
+let ORBR=1.95;
+function lim(z){const k=kFit*z,R=ORBR;return[Math.max(0,R-V.w/2/k),Math.max(0,R*Math.cos(tilt*1.05)-V.h/2/k)]}
+const rub=(x,L)=>Math.abs(x)<=L?x:Math.sign(x)*(L+(Math.abs(x)-L)*.3);
+const clampV=(v,L)=>[clamp(v[0],-L[0],L[0]),clamp(v[1],-L[1],L[1])];
+const viewOf=F=>mul(Mx(),F),worldOf=v=>inv(Mx(),v);
+function setPanView(v,rubber){const L=lim(cam.z),d=rubber?[rub(v[0],L[0]),rub(v[1],L[1])]:v,F=worldOf(d);cam.x=F[0];cam.y=F[1]}
+function zoomAbout(z,s,anchor){const c=Vc(),k=kFit*z,d=inv(Mx(),[(s[0]-c[0])/k,(s[1]-c[1])/k]);cam.z=z;cam.x=anchor[0]-d[0];cam.y=anchor[1]-d[1]}
+const rubZ=z=>z<1?Math.max(.5,1-(1-z)*.45):z>maxZ()?maxZ()*(1+(z/maxZ()-1)*.3):z;
+function animTo(to,ms=320){vel=null;if(RM){cam={...cam,...to};camA=null;wake();return}camA={from:{...cam},to:{...cam,...to},t0:performance.now(),ms};wake()}
+function settle(){const L=lim(cam.z),v=viewOf([cam.x,cam.y]),cvv=clampV(v,L);if(cam.z<1){animTo({z:1,x:0,y:0});return}if(cam.z>maxZ()){animTo({z:maxZ()});return}
+  if(cvv[0]!==v[0]||cvv[1]!==v[1]){const F=worldOf(cvv);animTo({x:F[0],y:F[1]})}}
+
+const probe=document.createElement('div');probe.style.cssText='position:fixed;left:0;top:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';document.body.appendChild(probe);
+const safe=()=>{const cs=getComputedStyle(probe);return{t:parseFloat(cs.paddingTop)||0,b:parseFloat(cs.paddingBottom)||0}};
+const sheetPx=()=>sheetLive??(sheet==='full'?Math.round(innerHeight*.88):sheet==='half'?Math.round(innerHeight*.5):26);
+function layout(){VW=innerWidth;VH=innerHeight;isM=VW<700||VH<520;const sf=safe();
+  if(isM)app.style.setProperty('--sh',sheetPx()+'px');
+  const dv=isM?sheetPx():(logOpen?$('drawer').getBoundingClientRect().height-sf.b:0);
+  app.style.setProperty('--dv',Math.max(0,dv)+'px');
+  const land=isM&&VW>VH,top=sf.t+18;// the header is a pull-down panel now, so the orb starts just under its tab
+  if(land){const dvl=sheet==='closed'?0:dv;V={x:0,y:top,w:VW-74,h:Math.max(120,VH-dvl-sf.b-top-8)}}
+  else{const barH=isM?54:50,barTop=VH-(dv+sf.b+12)-barH;V={x:0,y:top,w:VW,h:Math.max(120,barTop-6-top)}}
+  const pad=isM?4:12,R=isM&&V.h>V.w*1.3?1.8:1.95,big=!isM&&V.h>820,fy=1-(big?.16:.4)*tilt;// tilted, the orb is flatter on screen, so it can be drawn bigger; on a wall the towers above it need the room
+  kFit=Math.min((V.w-2*pad)/(2*R),(V.h-2*pad)/(2*R*fy),big?1e9:760/(2*1.95));HW=(V.w/2-pad)/kFit;
+  dpr=Math.min(3,devicePixelRatio||1);const W=Math.round(VW*dpr),H=Math.round(VH*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  placeLp();wake()}
+
+// ---------- primitives (screen px) ----------
+let ANIM=false;
+function sp(pts,rgb,a,w,dash,gl,off){
+  if(a<.01||pts.length<2)return;gl=gl??.5;
+  ctx.setLineDash(dash||[]);ctx.lineDashOffset=off||0;ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
+  w*=LW();if(gl>.02){ctx.lineWidth=w*(2+3*gl);ctx.strokeStyle=`rgba(${rgb},${Math.min(1,a)*.24*gl})`;ctx.stroke()}
+  ctx.lineWidth=w;ctx.strokeStyle=`rgba(${rgb},${Math.min(1,a)})`;ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0}
+const line=(p,q,rgb,a,w,dash,gl)=>sp([p,q],rgb,a,w,dash,gl);
+function dot(p,r,rgb,a){ctx.beginPath();ctx.arc(p[0],p[1],r,0,TAU);ctx.fillStyle=`rgba(${rgb},${Math.min(1,a)})`;ctx.fill()}
+function hollow(p,r,rgb,a,w){ctx.beginPath();ctx.arc(p[0],p[1],r,0,TAU);ctx.lineWidth=(w||1.4)*LW();ctx.strokeStyle=`rgba(${rgb},${Math.min(1,a)})`;ctx.stroke()}
+function cross(p,s,rgb,a,w){line([p[0]-s,p[1]-s],[p[0]+s,p[1]+s],rgb,a,w||2,null,.5);line([p[0]+s,p[1]-s],[p[0]-s,p[1]+s],rgb,a,w||2,null,.5)}
+function poly(pts,rgb,a,fill,w){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(const q of pts.slice(1))ctx.lineTo(q[0],q[1]);ctx.closePath();if(fill){ctx.fillStyle=`rgba(${rgb},${Math.min(1,a)})`;ctx.fill()}else{ctx.lineWidth=(w||1.3)*LW();ctx.strokeStyle=`rgba(${rgb},${Math.min(1,a)})`;ctx.stroke()}}
+function tri(p,dir,s,rgb,a,fill){const ux=Math.cos(dir),uy=Math.sin(dir),vx=-uy,vy=ux;poly([[p[0]+ux*s,p[1]+uy*s],[p[0]-ux*s*.6+vx*s*.82,p[1]-uy*s*.6+vy*s*.82],[p[0]-ux*s*.6-vx*s*.82,p[1]-uy*s*.6-vy*s*.82]],rgb,a,fill)}
+function diamond(p,s,rgb,a,fill){poly([[p[0],p[1]-s],[p[0]+s,p[1]],[p[0],p[1]+s],[p[0]-s,p[1]]],rgb,a,fill)}
+function glowAt(p,r,rgb,a){if(a<.005||r<=0)return;const gr=ctx.createRadialGradient(p[0],p[1],0,p[0],p[1],r);gr.addColorStop(0,`rgba(${rgb},${a})`);gr.addColorStop(1,`rgba(${rgb},0)`);ctx.fillStyle=gr;ctx.fillRect(p[0]-r,p[1]-r,2*r,2*r)}
+// world arcs (in the orb's plane)
+function warc(cx,cy,r,a0,len,z=0){const k=Math.max(3,Math.ceil(Math.abs(len)/(2*D)));const o=[];for(let i=0;i<=k;i++){const a=a0+len*i/k;o.push(P(cx+Math.cos(a)*r,cy+Math.sin(a)*r,z))}return o}
+const wrad=(a,r0,r1,rgb,al,w,gl,z=0)=>line(P(Math.cos(a)*r0,Math.sin(a)*r0,z),P(Math.cos(a)*r1,Math.sin(a)*r1,z),rgb,al,w,null,gl);
+// an agent's own frame: billboard (screen circle) or in the orb's plane
+function frameAt(x,y,bill,z=0){const c=P(x,y,z);if(bill){const k=PC.k;return{c,ax:[k,0],ay:[0,k],k}}const px=P(x+1,y,z),py=P(x,y+1,z);return{c,ax:[px[0]-c[0],px[1]-c[1]],ay:[py[0]-c[0],py[1]-c[1]],k:PC.k}}
+const FP=(F,u,v)=>[F.c[0]+F.ax[0]*u+F.ay[0]*v,F.c[1]+F.ax[1]*u+F.ay[1]*v];
+function farc(F,r,a0,len){const k=Math.max(3,Math.ceil(Math.abs(len)/(2*D)));const o=[];for(let i=0;i<=k;i++){const a=a0+len*i/k;o.push(FP(F,Math.cos(a)*r,Math.sin(a)*r))}return o}
+const fring=(F,r,rgb,a,w,dash,gl,off)=>sp(farc(F,r,0,TAU),rgb,a,w,dash,gl,off);
+const frad=(F,a,r0,r1,rgb,al,w,gl)=>line(FP(F,Math.cos(a)*r0,Math.sin(a)*r0),FP(F,Math.cos(a)*r1,Math.sin(a)*r1),rgb,al,w,null,gl);
+const kk=()=>clamp(PC.k/164,.6,2.2);// mark size follows the orb's size on screen (smaller on a phone, as the orb is)
+const LW=()=>clamp(PC.k/164,.6,1.4);// line width follows it too
+// on a phone at fit, fine detail (rim notches, file ticks) waits until you zoom in
+const PH=()=>isM?clamp((cam.z-1.15)/.45):1;
+
+// ---------- connector icons: the library and its drawing are in icons.js ----------
+// Each icon lies flat beside its arc in 2D. In 3D it stands up on its edge over a dotted stem, facing you, the far side of the ring
+// higher than the near side, like seats in a stadium, so the icons on both flanks clear each other. It turns half as far as the orb does, so its depth shows.
+const ICS=.064;
+function drawIcon(p,a,H,rgb,al,roof){const s=ICS*PC.k,near=Math.sin(a+yaw),pr=rimR(p),lift=.34*pr*((1-near)/2)**1.3*tilt,R=pr+(pr<1?.12:.15)+.04*Math.max(0,near)*tilt,c=P(Math.cos(a)*R,Math.sin(a)*R,lift);p.ic=c;
+  if(tilt>.03){const f=P(Math.cos(a)*(pr+.05),Math.sin(a)*(pr+.05),H),dx=f[0]-c[0],dy=f[1]-c[1],d=Math.hypot(dx,dy),k=s*1.25/d;if(k<.9)line(f,[c[0]+dx*k,c[1]+dy*k],rgb,al*.45*tilt,.8,[2,3],0)}
+  OLLO_ICONS.draw(ctx,p.icon,{x:c[0],y:c[1],s,tilt,turn:.5*Math.sin(yaw)*Math.min(1,tilt*1.5),rgb,a:al,w:1.3*LW(),glow:.35,solid:.8,roof})}
+// a call-sign letter in the middle of an agent's orb: the same single-line alphabet as the initials in icons.js, no tile, upright on screen
+const LL={},letterLines=k=>LL[k]||(LL[k]=OLLO_ICONS.LT[k].split('|').map(l=>l.trim().split(/\s+/).map(q=>q.split(',').map(Number))));
+function drawLetter(k,c,s,rgb,a){if(a<.01)return;const ln=letterLines(k),j=ctx.lineJoin,cp=ctx.lineCap;ctx.lineJoin=ctx.lineCap='round';
+  for(const pl of ln)sp(pl.map(([u,v])=>[c[0]+u*s,c[1]+v*s]),rgb,a,1.7,null,.4);ctx.lineJoin=j;ctx.lineCap=cp}
+
+// ---------- how lit each connector is ----------
+// Opening an orb powers the ring up clockwise from the top: each arc draws itself, its icon flickers on, all hold, then settle to a faint outline.
+// After that an arc lights up, and its icon returns, only while it is in use; a connector used for the first time plays its own small entrance.
+let BOOT0=performance.now();const RIM=new Map();
+const flick=(i,t)=>{const x=Math.sin((Math.floor(t*22)+i*7.3)*12.9898)*43758.5453;return x-Math.floor(x)};
+function rimOf(p,now,i){const n=performance.now();let g=RIM.get(p.id);
+  if(!g){const late=n-BOOT0>3500;g={t0:late?n:BOOT0+i*42,a:0,on:0,was:false};RIM.set(p.id,g)}
+  const tb=(n-g.t0)/1000,grow=RM?1:ease(tb/.5),hold=Math.max(1.6,2.7-(g.t0-BOOT0)/1000),intro=tb<0?0:tb<hold?1:clamp(1-(tb-hold)/.9);
+  if(tb<hold+1)ANIM=true;
+  const busy=portInUse(p,now);if(busy&&!g.was)g.on=n;g.was=busy;
+  g.a+=((busy?1:0)-g.a)*(busy?.25:.045);if(Math.abs((busy?1:0)-g.a)>.01)ANIM=true;
+  let icon=Math.max(intro*(!RM&&tb<.65?(flick(i,tb)<tb/.65?.95:.08):.8),g.a);const ft=(n-g.on)/1000;
+  if(!RM&&busy&&ft<.35&&intro<.5){icon*=flick(i+3,ft)<ft/.35?1:.15;ANIM=true}
+  return{grow,intro,use:g.a,icon}}
+
+// ---------- hits: everything drawn registers where it is; hidden layers do not take taps ----------
+let HITS=[],POS=new Map();
+function hit(p,r,tgt,text,layer,vis,cls){const h={x:p[0],y:p[1],r:r||4,tgt,text,layer,vis:vis!==false,cls:cls||''};HITS.push(h);POS.set(tgt,h)}
+
+// ---------- ports ----------
+function notch(p,ti){const t=p.tools&&p.tools[ti];if(!t)return null;const pool=p.tools.map((x,i)=>[x,i]).filter(([x])=>!!x.write===!!t.write).map(([,i])=>i),i=pool.indexOf(ti),n=pool.length,span=2*p.half-2.6;return{a:(p.angle-p.half+1.3+span*(i+.5)/n)*D,w:!!t.write}}
+const portName=id=>{const p=PORTS.get(id);return p?p.name||p.id:id};
+function portInUse(p,now){if(!S)return false;for(const c of S.calls)if(c.port===p.id&&c.t1==null)return true;return p.lastAt!=null&&now-p.lastAt<6000}
+const STAT={connecting:'still connecting',failed:'failed to connect','sign-in':'needs you to sign in'};
+function portText(p,now){const ts=p.tools||[],w=ts.filter(t=>t.write).length,r=ts.length-w;
+  return[p.name,p.ring==='mac'?'on this Mac':'outside this Mac',STAT[p.status],ts.length?`${ts.length} tool${ts.length>1?'s':''}: ${r} read, ${w} change`:'',p.lastAt?`used ${fmtDur(Math.max(0,(now-p.lastAt)/1000))} ago`:'not used yet',p.gate?'usually needs approval':''].filter(Boolean).join(' · ')}
+
+// ---------- calls ----------
+function callGeom(c,now){const p=PORTS.get(c.port);if(!p)return null;const n=notch(p,c.toolIndex),a0=n?n.a:(p.angle-p.half+1.3)*D,slotEnd=a0+26*D;
+  const dur=Math.max(0,((c.t1??now)-c.t0)/1000);
+  const len=c.st==='denied'?2*D:Math.max(1.2*D,Math.min(slotEnd-a0,(2+5*Math.log10(1+dur))*D));
+  return{p,a0,len,r:((f=>f[c.fx]||f.look)(FX[p.ring==='mac'?'mac':'world']))+(CALLDR.get(c.id)||0)}}
+// the past is down: in 3D a finished call sinks slowly from its place under its connector and fades over 90 seconds, so depth is how long ago it ended. Flat, it fades in 8.
+function callAlpha(c,now){if(c.t1==null)return{al:1,gl:1,z:0};const age=(now-c.t1)/1000,a2=Math.max(0,1-age/8),a3=Math.max(0,1-age/90);
+  return{al:a2+(a3-a2)*Math.min(1,tilt*1.4),gl:Math.max(0,1-age/5),z:-Math.min(1.4,age*.035)}}
+function callText(c){const arrow=c.st==='live'?'→':c.st==='err'?'✕':c.st==='denied'?'⊣':'←';
+  return`${arrow} ${portName(c.port)} · ${c.tool}${c.label&&c.label!==c.tool?' · '+c.label:''}${c.diff?` · +${c.diff.add} −${c.diff.rem}`:''}${c.exit!=null?` · exit code ${c.exit}`:''}${c.denyKind?` · denied (${c.denyKind})`:''}${c.skill?` · skill ${c.skill}`:''}`}
+function drawCall(c,now,lv){
+  const g=callGeom(c,now);if(!g)return;const{al:al0,gl:gl0,z}=callAlpha(c,now);const tgt='call:'+c.id;let L=lv*al0;
+  const tip=g.a0+g.len,rgb=c.st==='err'?RED:tint,r=g.r,tp=P(Math.cos(tip)*r,Math.sin(tip)*r,z);
+  hit(tp,4,tgt,callText(c),'calls',L>.15,c.st==='err'?'err':'');
+  L=Math.max(L,revA(tgt));// a log row asked for this call: show it briefly even when it has faded
+  if(L<.01)return;if(c.t1==null||al0<1)ANIM=true;
+  const rs=(c.fx==='shared'||c.fx==='speak')?[r-.014,r+.014]:[r],w={look:1,make:2,shared:1.3,speak:1.4}[c.fx]||1,gl=c.st==='live'?1:Math.max(.0,gl0*.4+.0);
+  // in 3D every call arc is a solid band standing on the orb's plane: a top face and an outer wall, like a carved ring segment.
+  // width = reach kind (make widest), height = still running (tall) or finished (settles to half); the band sinks with age like the flat arc did
+  if(tilt>.02){const bw={look:.03,make:.046,shared:.038,speak:.038}[c.fx]||.03,H=(c.st==="live"?.09:.05)*tilt,rI=r-bw/2,rO=r+bw/2;
+    const tO=warc(0,0,rO,g.a0,g.len,z+H),tI=warc(0,0,rI,g.a0,g.len,z+H),bO=warc(0,0,rO,g.a0,g.len,z),bI=warc(0,0,rI,g.a0,g.len,z);
+    poly([...bO,...[...tO].reverse()],rgb,.16*L*tilt,true);poly([...bI,...[...tI].reverse()],rgb,.07*L*tilt,true);// walls
+    poly([...tO,...[...tI].reverse()],rgb,.3*L*tilt,true);// top face
+    for(const e of[0,tO.length-1])poly([bO[e],tO[e],tI[e],bI[e]],rgb,.22*L*tilt,true);// cut ends
+    sp(tO,rgb,L,1,null,c.st==='live'?.6:gl*.5);sp(tI,rgb,L*.6,.8,null,0);sp(bO,rgb,L*.45,.8,null,0)}
+  if(tilt<.98)for(const q of rs)sp(warc(0,0,q,g.a0,g.len,z),rgb,L*(1-tilt),w,null,c.st==='live'?1:gl);
+  if(c.fx==='speak')for(let a=g.a0+1.5*D;a<=tip;a+=3*D)wrad(a,r+.024,r+.06,rgb,L*.9,1,gl,z);
+  if(c.skill)sp(warc(0,0,r-(rs.length>1?.036:.024),g.a0,g.len,z),tint,L*.85,1.3,[.5,3.2],0);
+  if(c.st==='live'&&tilt<.5)dot(tp,2.8*kk(),rgb,L*(1-tilt*2));// 2D only: in 3D the band's height already says running
+  if(c.st==='err')cross(tilt>.02?P(Math.cos(tip)*r,Math.sin(tip)*r,z+(.05*tilt)):tp,4.5*kk(),RED,L,2);
+  if(c.st==='denied')wrad(tip,r-.036,r+.036,tint,L,2.4,.5,z);
+  if(c.diff){const Lg=n=>.011*Math.log2(1+n),ca=Math.cos(tip),sa=Math.sin(tip);
+    if(c.diff.add)line(P(ca*(r+.014),sa*(r+.014),z),P(ca*(r+.014+Lg(c.diff.add)),sa*(r+.014+Lg(c.diff.add)),z),tint,L,3,null,.4);
+    if(c.diff.rem)line(P(ca*(r-.014),sa*(r-.014),z),P(ca*(r-.014-Lg(c.diff.rem)),sa*(r-.014-Lg(c.diff.rem)),z),tint,L*.5,3,null,.2)}
+  if(c.st==='live'){const ap=c.agent==='core'?P(Math.cos(tip)*.16,Math.sin(tip)*.16):(()=>{const d=AG.get(c.agent);return d&&d.pos?P(Math.cos(g.a0)*rimR(g.p),Math.sin(g.a0)*rimR(g.p),.04*tilt):null})();if(ap&&lay('helpers')>.05||c.agent==='core')line(ap,tp,c.st==='err'?RED:MUTE,.3*L,.7,[2,3],0)}// a muted stitched thread from whoever is calling to the call
+}
+
+// ---------- agents: layout by rule 1 (angle = port of its latest call; distance = time since it reported) ----------
+// Helpers stand side by side, next to the connector they use, and make room for each other like bubbles: each is drawn to its own connector and pushed off by
+// whoever it would touch, as seen on screen. A few stand in a row; ten settle into a loose, slightly uneven curve along the rim. Nobody is stacked.
+const HR=1.62,HRI=.98,INMAX=5,WAIT_R=.52,MOVE_MS=5000;// MOVE_MS: a quick look at another connector does not move a helper, staying there does
+let HW=9;// HW: half the screen's width in orb units at fit
+function agentTargets(now){
+  const list=[...AG.values()].filter(d=>d.a).sort((x,y)=>(x.a.born||0)-(y.a.born||0)||(x.id<y.id?-1:1));
+  // quiet helpers (idle or away, nothing asked, nothing failed) fold into one cluster once there are more than CLUSTER_MIN helpers; pinching in opens them
+  const top=list.filter(d=>(d.a.level||1)===1&&d.a.gone==null&&d.left==null);CL.clear();
+  if(top.length>CLUSTER_MIN)for(const d of top)if(isQuiet(d.a)&&d.a.lastPort){const c=CL.get(d.a.parent)||{ids:[],ports:new Map(),idle:0,away:0,last:0};c.ids.push(d.id);const pa=(d.a.lastPort&&PORTS.get(d.a.lastPort)||{angle:0}).angle;c.ports.set(pa,(c.ports.get(pa)||0)+1);c[d.a.state]++;c.last=Math.max(c.last,d.a.lastReport||0);CL.set(d.a.parent,c)}
+  let nw=0,nin=0;const wk=new Map();
+  for(const d of list)d.q=!!(CL.get(d.a.parent)&&CL.get(d.a.parent).ids.includes(d.id));
+  for(const d of list){const a=d.a,lvl=a.level||1,off=a.gone!=null||d.left!=null,lp=a.lastPort&&PORTS.get(a.lastPort)?a.lastPort:null;d.tD3=null;d.tz=0;
+    if(lvl>1){const pd=AG.get(a.parent),i=wk.get(a.parent)||0;wk.set(a.parent,i+1);d.tAng=d.tA3=((pd&&pd.ea)??Math.PI/2)+(i%2?-1:1)*Math.ceil(i/2)*56*D;d.tDist=off?0:.27;continue}// a moon stays just outside its parent
+    if(lp&&lp!==d.home&&(!d.home||!PORTS.get(d.home)||now-(d.want===lp?d.wantAt:now)>MOVE_MS)){d.home=lp;d.homeAt=a.born&&!d.want?a.born:now;d.want=null}
+    else if(lp&&lp!==d.home){if(d.want!==lp){d.want=lp;d.wantAt=now}}else d.want=lp||null;
+    // no connector used yet: it waits beside the core, between the two inner reach rings, in the order they started, clockwise from the top
+    if(!d.home||!PORTS.get(d.home)){d.tAng=d.tA3=(-90+32*nw++)*D;d.tDist=off?0:WAIT_R;d.tD3=.92;continue}/* tilted, it steps back so it does not stand on the sphere */
+    const rest=isQuiet(a),sec=Math.max(0,(now-(a.lastReport||a.born||now))/1000);
+    d.ha=PORTS.get(d.home).angle*D;d.hz=a.ask?.3:rest?-.22:0;d.inr=PORTS.get(d.home).ring==='mac'&&!d.q&&(off||nin++<INMAX);d.hr=d.inr?HRI:rest?HR+.2+.15*clamp(Math.log10(1+sec)/Math.log10(901)):HR;d.tDist=off?0:d.hr}
+  bubbles(list.filter(d=>(d.a.level||1)===1&&!d.q&&d.home&&PORTS.get(d.home)&&d.tDist>.5));
+  for(const d of list)if(d.q&&d.home&&PORTS.get(d.home))d.tAng=d.tA3=d.ha;
+  const seen=[...AG.values()].filter(d=>d.a&&d.c3&&(d.a.level||1)===1&&!d.q);
+  // a moon takes the clearest side of its parent, and keeps it until another is clearly better
+  for(const d of list){const pd=(d.a.level||1)>1&&AG.get(d.a.parent);if(!pd||!pd.c3||!d.tDist)continue;let best=-9,pick=null;
+    const free=a=>{const X=.27*Math.cos(a+yaw),Y=.27*Math.sin(a+yaw)*Math.cos(tilt*1.05),c=[pd.c3[0]+X,pd.c3[1]+Y];return[Math.min(.2,Math.hypot(X,Y)+.04,...seen.filter(o=>o!==pd&&o!==d).map(o=>Math.hypot(o.c3[0]-c[0],o.c3[1]-c[1])))-(Math.abs(c[0])>HW-.1?.2:0),c]};
+    for(let i=0;i<12;i++){const a=i*30*D,[m]=free(a);if(m>best+.001){best=m;pick=a}}
+    if(d.mA==null||free(d.mA)[0]<best-.05)d.mA=pick;d.tAng=d.tA3=d.mA;d.c3=free(d.mA)[1];seen.push(d)}}
+function bubbles(L){const cp=Math.cos(tilt*1.05),sn=Math.sin(tilt*1.05),NEED=(a,b)=>a.inr&&b.inr?.24:.3,IC=[];
+  const lit=new Set(L.filter(d=>d.inr).map(d=>d.home));if(lit.size)for(const p of PORTS.values())if(p.ring==='mac'&&p.lastAt&&S.now-p.lastAt<60000)lit.add(p.id);
+  for(const id of lit){const p=PORTS.get(id),a=p.angle*D+yaw,ne=Math.sin(a),R=RIN+.12+.04*Math.max(0,ne)*tilt;IC.push([R*Math.cos(a),R*ne*cp-.34*RIN*((1-ne)/2)**1.3*tilt*sn])}/* where the icons of the inner connectors stand: helpers leave them visible */
+  for(const d of L){if(d.sa==null||d.was!==d.inr){d.was=d.inr;d.sa=d.ha+(((d.seed||0)*7.3)%1-.5)*.3;d.sz=0;d.sr=d.hr;d.fresh=1}}
+  const n=L.length,pull=.012/Math.max(1,n/3.5),see=d=>[clamp(d.sr*Math.cos(d.sa+yaw),-(HW-.16),HW-.16),d.sr*Math.sin(d.sa+yaw)*cp-d.sz*sn];
+  const it=RM||L.some(d=>d.fresh)?500:8;let mv=0;
+  for(let k=0;k<it;k++){const C=L.map(see),F=L.map(()=>[0,0]);
+    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){let dx=C[i][0]-C[j][0],dy=C[i][1]-C[j][1],q=Math.hypot(dx,dy);const need=NEED(L[i],L[j]);if(q>=need)continue;if(q<.01){dx=i%2?.01:-.01;dy=.004;q=.011}
+      const f=(need-q)*.5/q;F[i][0]+=dx*f;F[i][1]+=dy*f;F[j][0]-=dx*f;F[j][1]-=dy*f}
+    /* "now" on the time ring keeps its place: they part around it */
+    for(let i=0;i<n;i++)for(const R of[1.36,1.5]){const dx=C[i][0]-R*Math.cos(yaw),dy=C[i][1]-R*Math.sin(yaw)*cp,q=Math.hypot(dx,dy)||.01;if(q<.2){const f=(.2-q)/q;F[i][0]+=dx*f;F[i][1]+=(dy||.01)*f}}
+    for(let i=0;i<n;i++)if(L[i].inr)for(const c of IC){const dx=C[i][0]-c[0],dy=C[i][1]-c[1],q=Math.hypot(dx,dy)||.01;if(q<.19){const f=1.6*(.19-q)/q;F[i][0]+=(dx||.01)*f;F[i][1]+=dy*f}}
+    mv=0;L.forEach((d,i)=>{const a=d.sa+yaw,tx=-Math.sin(a)*d.sr,ty=Math.cos(a)*d.sr*cp,tl=tx*tx+ty*ty||1,[fx,fy]=F[i];
+      let da=(fx*tx+fy*ty)/tl*.6+wrapA(d.ha-d.sa)*pull,dz=-fy*sn*.1+(d.hz-d.sz)*.05,dr=(fx*Math.cos(a)+fy*Math.sin(a)*cp)*.12+(d.hr-d.sr)*.05;
+      d.sa+=da;d.sz=d.inr?d.sz+(d.hz-d.sz)*.05:clamp(d.sz+dz,d.hz-.16,d.hz+.03);d.sr=d.inr?clamp(d.sr+dr,HRI,HRI+.04):clamp(d.sr+dr,HR,HR+.34);mv=Math.max(mv,Math.abs(da),Math.abs(dz),Math.abs(dr))})}
+  if(mv>.0012&&!RM)ANIM=true;
+  for(const d of L){d.fresh=0;d.sa=wrapA(d.sa);d.tAng=d.tA3=d.sa;d.tz=d.sz;d.tDist=d.sr;d.c3=see(d)}}
+// wireframe spin (3D, as in the plugin orb): the core turns as fast as it is busy; a helper's meridians turn only while it works
+function stepSpin(dt){stepCore(dt);if(RM)return;for(const d of AG.values())if(d.a&&d.a.state==='working'){d.spin=(d.spin||0)+dt*1.4;ANIM=true}}
+const meridian=(cx,cy,cz,r,phi,n)=>{const o=[];for(let i=0;i<=n;i++){const t=i*TAU/n;o.push(P(cx+Math.cos(t)*Math.cos(phi)*r,cy+Math.cos(t)*Math.sin(phi)*r,cz+Math.sin(t)*r))}return o};
+const latRing=(cx,cy,r,z,n)=>{const o=[];for(let i=0;i<=n;i++){const t=i*TAU/n;o.push(P(cx+Math.cos(t)*r,cy+Math.sin(t)*r,z))}return o};
+function stepAgents(dt,now){agentTargets(now);stepSpin(dt);
+  for(const[id,d]of AG){if(d.tAng==null)continue;
+    if(d.ang==null||RM){d.ang=d.tAng;d.a3=d.tA3;d.dist=d.dist==null||RM?d.tDist:d.dist}
+    const da=wrapA(d.tAng-d.ang),dd=d.tDist-d.dist;
+    d.ang+=da*(1-Math.exp(-dt*1.6));const d3=wrapA(d.tA3-d.a3);d.a3+=d3*(1-Math.exp(-dt*1.6));if(Math.abs(d3)>.002)ANIM=true;d.ea=d.ang+wrapA(d.a3-d.ang)*tilt;{const t3=d.tD3==null||d.tDist===0?d.tDist:d.tD3;d.d3=d.d3==null||RM?t3:d.d3+(t3-d.d3)*(1-Math.exp(-dt*(t3<d.dist?4:1.6)));if(Math.abs(t3-d.d3)>.002)ANIM=true;d.ed=d.dist+(d.d3-d.dist)*tilt}d.dist+=dd*(1-Math.exp(-dt*(d.tDist<d.dist?7:1.2)));
+    if(Math.abs(da)>.002||Math.abs(dd)>.002)ANIM=true;
+    const leaving=d.left!=null||(d.a&&d.a.gone!=null);
+    const ta=leaving&&d.dist<.08?0:1;if(RM)d.al=ta;else{d.al+=(ta-d.al)*(1-Math.exp(-dt*(ta?5:4)));if(Math.abs(ta-d.al)>.01)ANIM=true}
+    if(d.a){const a=d.a,sec=Math.max(0,(now-(a.lastReport||a.born||now))/1000);
+      // height (3D): up = needs you, the plane = working now, down = the past (idle settles with time, away lowest)
+      const pd=(a.level||1)>1&&AG.get(a.parent),tz=pd?pd.z||0:d.tz||(d.q?-.35:0);
+      d.z=d.z==null||RM?tz:d.z+(tz-d.z)*(1-Math.exp(-dt*1.5));if(Math.abs(tz-d.z)>.002)ANIM=true}
+    if(d.left!=null&&(d.al<.02||performance.now()-d.left>3000))AG.delete(id)}
+  const memo=new Map(),side=new Set();const pos=id=>{if(id==='core'||!AG.has(id))return[0,0];if(memo.has(id))return memo.get(id);const d=AG.get(id),q=pos(d.a?d.a.parent:'core'),r=[q[0]+Math.cos(d.ea)*d.ed,q[1]+Math.sin(d.ea)*d.ed];
+    // never past the side of the screen: slide in along x, and let a moon keep its distance from its parent by turning instead
+    const mx=HW-(satR(d.a||{},true)+.07),yc=Math.cos(yaw),ys=Math.sin(yaw),X=r[0]*yc-r[1]*ys;// X, Y: as seen on screen, however the view is turned
+    if(Math.abs(X)>mx){const qx=q[0]*yc-q[1]*ys,qy=q[0]*ys+q[1]*yc;let Y=r[0]*ys+r[1]*yc;const X2=Math.sign(X)*mx;
+      if(d.a&&(d.a.level||1)>1){const dy=Math.sqrt(Math.max(0,d.dist*d.dist-(X2-qx)**2));let up=Y<qy;if(side.has(d.a.parent+up))up=!up;side.add(d.a.parent+up);Y=qy+(up?-dy:dy)}
+      r[0]=X2*yc+Y*ys;r[1]=-X2*ys+Y*yc}
+    memo.set(id,r);return r};
+  let R=1.95;for(const[id,d]of AG){d.pos=[...pos(id),(d.z||0)*tilt];if(d.a)R=Math.max(R,Math.hypot(d.pos[0],d.pos[1])+satR(d.a,true)+.1)}ORBR=R}
+const CLUSTER_MIN=6,CL=new Map(),CLPOS=new Map();
+const isQuiet=a=>!a.ask&&a.state!=='failed'&&(a.state==='idle'||a.state==='away');
+const openQ=()=>clamp((cam.z-1.5)/.8);// 0 at fit: quiet helpers folded; 1 once pinched in: each one in its own place
+const satR=(a,detail)=>(a.level||1)>1?.06:.09;// original orb sizes: helper .09, moon .06 (model is in the tap text, not the size)
+const agentName=id=>id==='core'?(S&&S.core&&S.core.name)||'core':(AG.get(id)&&AG.get(id).a&&AG.get(id).a.name)||String(id).split('/').pop();
+function agentText(a){if(a.ask)return`${a.name||a.title} · ${a.ask.text}`;
+  return[a.title||a.name,a.model,a.effort?'effort '+a.effort:null,a.state==='waiting'?'waiting':a.state].filter(Boolean).join(' · ')}
+function fillRing(F,rB,fill,hi,fray,t,al){
+  frad(F,-Math.PI/2,rB-.009,rB+.009,t,al*.5,1,0);
+  const len=fill*TAU;sp(farc(F,rB,-Math.PI/2,len),t,al*.85,1.6,null,.3);
+  if(hi!=null)frad(F,-Math.PI/2+hi*TAU,rB-.012,rB+.012,t,al*.8,1.1,0);
+  if(fray){const a=-Math.PI/2+len,tp=[Math.cos(a)*rB,Math.sin(a)*rB],tg=a+Math.PI/2;
+    for(const[k,l,dr]of[[-.6,.042,-.005],[0,.05,0],[.55,.04,.005],[1,.03,.008]]){const d=tg+k,q0=[tp[0]+Math.cos(a)*dr,tp[1]+Math.sin(a)*dr];line(FP(F,...q0),FP(F,q0[0]+Math.cos(d)*l,q0[1]+Math.sin(d)*l),t,al*.9,1.1,null,.3)}}}
+function hooksAt(F,rr,h,t,al){const n=Math.min(12,h.count||0),step=15*D;
+  for(let i=0;i<n;i++){const a=Math.PI/2+(i-(n-1)/2)*step;
+    if(i>=n-(h.errors||0))cross(FP(F,Math.cos(a)*(rr+.02),Math.sin(a)*(rr+.02)),Math.max(2.2,.009*F.k),RED,al,1.5);
+    else frad(F,a,rr+.008,rr+.032,t,al*.9,1.3,.3)}
+  if(h.stopAt){const rC=rr+.062,L=rC*.55;line(FP(F,-L,rC),FP(F,L,rC),t,al,2.4,null,.5)}}
+function retryFrac(id,r,now){if(!r||!r.until)return null;const key=id+'|'+r.attempt+'|'+r.until;let t0=RETRY0.get(key);if(t0==null){t0=Math.max(1,r.until-now);RETRY0.set(key,t0)}return clamp((r.until-now)/t0)}
+const ctxFill=a=>a.ctx&&a.ctx.window?clamp(a.ctx.used/a.ctx.window):null;
+// the model as hoops: great circles of the orb's own sphere, one to four by modelTier (Haiku..Fable); unknown draws none.
+// 1 equator, 2 cross, 3 three at right angles (six-point weave), 4 the four diagonals (a tight cage). They sit behind the letter: back half dimmer, faded out around the middle.
+// Seen from a fixed 34 degrees in 2D, easing to the camera's own pitch in 3D; they turn with d.spin, which only advances while the agent works.
+const HN={1:[[0,0,1]],2:[[0,0,1],[1,0,0]],3:[[0,0,1],[1,0,0],[0,1,0]],4:[[1,1,1],[-1,1,1],[1,-1,1],[-1,-1,1]]};
+function hoopsAt(c,R,tier,phi,clear,rgb,al){const H=HN[tier];if(!H||al<.01)return;
+  const pe=.6+.45*tilt,cq=Math.cos(pe),sq=Math.sin(pe),cs=Math.cos(phi),sn=Math.sin(phi),N=20;
+  for(const h of H){const l=Math.hypot(h[0],h[1],h[2]),nx=(h[0]*cs-h[1]*sn)/l,ny=(h[0]*sn+h[1]*cs)/l,nz=h[2]/l;
+    let ux,uy,uz;if(Math.abs(nx)<.9){ux=0;uy=nz;uz=-ny}else{ux=-nz;uy=0;uz=nx}
+    const ul=Math.hypot(ux,uy,uz);ux/=ul;uy/=ul;uz/=ul;const vx=ny*uz-nz*uy,vy=nz*ux-nx*uz,vz=nx*uy-ny*ux,pts=[],fs=[];
+    for(let i=0;i<=N;i++){const a=i*TAU/N,ca=Math.cos(a),sa=Math.sin(a),px=ca*ux+sa*vx,py=ca*uy+sa*vy,pz=ca*uz+sa*vz,X=PC.c*px-PC.s*py,Y=PC.s*px+PC.c*py,sy=Y*cq-pz*sq,w=Y*sq+pz*cq;
+      pts.push([c[0]+X*R,c[1]+sy*R]);fs.push(clamp((Math.hypot(X,sy)-clear)/.22)*(w<0?.5:1))}
+    let run=[pts[0]],rq=-1;const flush=()=>{if(run.length>1&&rq>0)sp(run,rgb,al*rq/5,1.35,null,0)};
+    for(let i=0;i<N;i++){const q=Math.round((fs[i]+fs[i+1])/2*5);if(q!==rq){flush();run=[pts[i]];rq=q}run.push(pts[i+1])}flush()}}
+// Links: one thread from the core to a connector, however many stand there, and a short stitch from the connector to each helper. A helper reaching for another
+// connector than its own shows a thread there only while that call runs.
+let FOOT=new Set();
+function drawLinks(d,al){const[x,y,z]=d.pos,r=.1;
+  if((d.a.level||1)>1){const pp=(AG.get(d.a.parent)||{}).pos;if(pp)line(P(...pp),P(...d.pos),MUTE,.35*al,.8,[3,4],0);return}
+  const p=d.home&&PORTS.get(d.home);if(!p){line(P(0,0,0),P(x,y,z),MUTE,.35*al,.8,[3,4],0);return}
+  const a=p.angle*D,c=Math.cos(a),s=Math.sin(a);
+  if(!FOOT.has(d.home)){FOOT.add(d.home);line(P(c*.46,s*.46,0),P(c*(rimR(p)-.02),s*(rimR(p)-.02),0),MUTE,.35*al,.8,[3,4],0)}
+  const pr=rimR(p),f=[c*(pr+.04),s*(pr+.04),.04*tilt],dx=x-f[0],dy=y-f[1],dz=z-f[2],L=Math.hypot(dx,dy,dz)||1,k=Math.max(0,1-r/L);line(P(...f),P(f[0]+dx*k,f[1]+dy*k,f[2]+dz*k),MUTE,.42*al,.8,[3,4],0)}
+function drawReach(l){FOOT.clear();if(l<.01)return;const done=new Set();
+  for(const c of S.calls){if(c.agent==='core'||c.t1!=null)continue;const d=AG.get(c.agent),p=PORTS.get(c.port),k=c.agent+'|'+c.port;if(!d||!d.a||!d.pos||!p||d.home===c.port||done.has(k)||(d.a.level||1)>1)continue;done.add(k);
+    line(P(...d.pos),P(Math.cos(p.angle*D)*(rimR(p)+.04),Math.sin(p.angle*D)*(rimR(p)+.04),0),tint,.5*d.al*l,.9,[3,4],0)}}
+function drawSat(d,now,lvH){
+  const a=d.a,tgt='agent:'+a.id,F=frameAt(d.pos[0],d.pos[1],true,d.pos[2]),cp=F.c;
+  const ldet=lay('detail',tgt),detail=ldet>.5,lh=lay('health',tgt),rr=satR(a,detail),asked=!!a.ask,failed=a.state==='failed';
+  hit(cp,rr*F.k,tgt,agentText(a),'helpers',lvH*d.al>.3,asked?'you':failed?'err':'');
+  const al0=d.al;
+  if(lvH*al0<.01){// helpers hidden: waiting on you and errors still show
+    if(asked){const k=RM?.5:.5+.5*Math.cos(TAU*now/1000);if(!RM)ANIM=true;fring(F,rr+.062+.006*k,BLUE,.35+.4*k,1.1,null,.4)}
+    if(failed)cross(cp,3.8*kk(),RED,al0,2);return}
+  const A=al0*lvH;let t=tint,al=A,dash=null;const st=a.state;
+  if(asked)t=BLUE;if(failed)t=RED;if(st==='idle')al*=.38;if(st==='away'){al*=.16;dash=[3,3]}// quiet things nearly vanish; working ones stay full strength
+  const cs=/^[A-Z]$/.test(a.callsign||'')?a.callsign:'';
+  fring(F,rr,t,al,1.2,dash,.4);
+  if(a.kind==='session')fring(F,rr+.022,t,al*.45,.9,[1,3],0);
+  if(ldet>.01)hoopsAt(cp,rr*F.k,a.modelTier,(d.spin||0)*.25,cs?.4:.25,t,al*.85*ldet);/* the model, behind the letter */
+  if(tilt>.02&&d.pos[2]<-.005){const g=P(d.pos[0],d.pos[1],0);line(g,P(d.pos[0],d.pos[1],d.pos[2]),asked?BLUE:MUTE,.6*al0*lvH,1,[2,3],0);sp(farc(frameAt(d.pos[0],d.pos[1],false),.025,0,TAU),asked?BLUE:MUTE,.5*al0*lvH,1,null,0)}// its stem down to (or up from) the plane
+  const working=st==='working'||asked;
+  if(working){const s0=RM?(d.seed||0):now/1000*1.4+(d.seed||0);if(!RM)ANIM=true;for(let i=0;i<3;i++){const an=s0+i*TAU/3;frad(F,an,rr*.78,rr*1.22,t,al*.9,1.2,.5)}}
+  const mid=w=>cs?drawLetter(cs,cp,rr*PC.k*.58,t,A*w*(working?1:st==='idle'?.75:.4)):dot(cp,(working?3:2)*kk(),t,w*(working?al:al*.55));/* the call-sign letter in place of the dot: full while working, three quarters idle, fainter away */
+  if(failed)cross(cp,3.8*kk(),RED,A,2);
+  else if(a.health&&a.health.refusedAt&&lh>.01){hollow(cp,3.6*kk(),t,al*lh,1.3);if(lh<1)mid(1-lh)}
+  else mid(1);
+  const fill=ctxFill(a);
+  if(fill!=null&&ldet>.01){const hi=a.compactAt&&a.peakCtx&&a.ctx?clamp(a.peakCtx/a.ctx.window):null;fillRing(F,rr+.042,fill,hi,a.health&&a.health.cutAt&&lh>.5?1:0,failed?tint:t,(failed?.8:al)*ldet);
+    hit(FP(F,Math.cos(-Math.PI/2+fill*TAU)*(rr+.042),Math.sin(-Math.PI/2+fill*TAU)*(rr+.042)),3,'usage:'+a.id,`${a.name} · ${a.ctx.used.toLocaleString('en-US')} of ${a.ctx.window.toLocaleString('en-US')} tokens${a.compactAt&&a.peakCtx?` · before compaction ${a.peakCtx.toLocaleString('en-US')}`:''}`,'detail',ldet*A>.3)}
+  const rC=rr+.062;
+  if(asked){const k=RM?.5:.5+.5*Math.cos(TAU*now/1000);fring(F,rC+.006*k,BLUE,.35+.4*k,1.1,null,.4)}
+  const h=a.health||{};
+  if(h.retry&&!failed&&lh>.01){const fr=retryFrac(a.id,h.retry,now);if(fr!=null){sp(farc(F,rC,-Math.PI/2,fr*TAU),t,al*lh,1.5,null,.45);ANIM=true;
+    hit(FP(F,0,-rC),3,'retry:'+a.id,`${a.name} · retry ${h.retry.attempt} of ${h.retry.max}`,'health',lh*A>.3)}}
+  if(a.hooks&&a.hooks.count&&lh>.01){hooksAt(F,rr,a.hooks,t,al*lh);hit(FP(F,0,rr+.03),3,'hooks:'+a.id,`${a.name} · hooks ${a.hooks.count} · errors ${a.hooks.errors||0}${a.hooks.stopAt?' · stopped continuing':''}`,'health',lh*A>.3)}
+}
+// folded quiet helpers: one hollow ring at the port most of them last used, out at the quiet distance; one tick per helper around it (solid idle, faint away)
+function drawCluster(par,c,now,lv){if(lv<.01||!c.ids.length)return;
+  let pa=0,best=-1;for(const[a,n]of c.ports)if(n>best){best=n;pa=a}
+  const base=par==='core'?[0,0]:((AG.get(par)||{}).pos||[0,0]),sec=Math.max(0,(now-(c.last||now))/1000),u=clamp(Math.log10(1+sec)/Math.log10(901)),dist=1.45+.35*u;
+  const mx=HW-.15,x=clamp(base[0]+Math.cos(pa*D)*dist,-mx,mx),y=base[1]+Math.sin(pa*D)*dist,zc=-.6*tilt,F=frameAt(x,y,true,zc),rr=PLAIN*.9,n=c.ids.length;if(tilt>.02)line(P(x,y,0),P(x,y,zc),MUTE,.5*lv,1,[2,3],0);
+  fring(F,rr,tint,.45*lv,1.1,[2,3],0);
+  for(let i=0;i<n;i++){const a=-Math.PI/2+i*TAU/n,idle=i<c.idle;frad(F,a,rr+.012,rr+.03,tint,(idle?.6:.22)*lv,1.2,0)}
+  CLPOS.set(par,[x,y]);hit(F.c,(rr+.03)*F.k,'cluster:'+par,`${n} quiet helpers · ${c.idle} idle, ${c.away} away · pinch in to open`,'helpers',lv>.3)}
+function spoke(Rc,f,t,al){const r=Rc+.05+f*(.9-Rc-.05),a=(1-f)**1.1,n=16,a0=-135*D,span=90*D;
+  for(let i=0;i<n;i++){const k=Math.sin(Math.PI*(i+.5)/n)**.7;sp(warc(0,0,r,a0+span*i/n,span/n+.2*D),t,a*k*al,1.8,null,.8)}}
+// ---------- the core: the original orchestrator orb (plugin 5434ff6, drawCore), restored as it was ----------
+// glow = how hard it is working (brightness by state); in 3D a wireframe sphere that turns as fast as it is busy;
+// inside it the task list as stacked rings (done solid, current dashed and turning, pending faint), or two dotted context rings when there is no list;
+// a blue ring while it waits on you. Everything below the original block is new information, drawn only when relevant, each in its own place.
+const MP={idle:{b:.45,c:.15},listening:{b:.85,c:.15},thinking:{b:1,c:1.6},working:{b:1,c:1.6},waiting:{b:.55,c:.3},relaying:{b:.75,c:0}};
+const OM={state:'idle',bright:.45,churn:.15,rot:0,link:0,root:null};
+function stepCore(dt){if(!S||!S.core)return;const c=S.core;OM.state=c.ask?'relaying':(c.state in MP?c.state:'idle');const mp=MP[OM.state],k4=1-Math.exp(-dt*4);
+  OM.bright+=(mp.b-OM.bright)*k4;OM.churn+=(mp.c-OM.churn)*k4;OM.rot+=dt*OM.churn*(RM?0:1);if(!RM&&OM.churn>.005)ANIM=true;
+  const w=S.watched?1:0;if(RM||OM.root!==S.root){OM.root=S.root;OM.link=w}else if(OM.link!==w){OM.link=clamp(OM.link+(w?dt/.9:-dt/.7));ANIM=true}}
+const CTX_SHOW=.5,REL_MS=10*60_000;// relevance thresholds: context gauge from 50 % full; compaction / cut marks for 10 min
+function drawCore(now){
+  const c=S.core,t=tint,tgt='core',lth=lay('think'),lpl=lay('plan'),lh=lay('health'),ld=lay('detail'),cp=P(0,0,0),k=PC.k,m=OM;
+  // --- original ---
+  glowAt(cp,.32*k,t,m.bright*.38);
+  if(tilt>.02){for(let i=0;i<6;i++)sp(meridian(0,0,.12,.3,m.rot*.4+i*Math.PI/6,40),t,.3*tilt*(.5+m.bright*.5),1,null,.15,0);
+    for(const zz of[-.15,.12,.27])sp(latRing(0,0,Math.sqrt(Math.max(0,.09-(zz-.12)**2)),zz,36),t,.22*tilt,1,null,.1,0)}
+  const plan=c.plan||[],planN=plan.length,planDone=plan.filter(x=>x==='completed').length,ctxMode=planN===0,n=ctxMode?2:Math.min(planN,8);
+  if(lpl>.01)for(let i=0;i<n;i++){const r=.07+.034*i*(planN>6?6/planN:1),z=.055*(i+1)+.02;
+    if(ctxMode)sp(latRing(0,0,r,z,36),t,.3*(.5+m.bright*.6)*lpl,1,[1,4],.1,0);
+    else{const done=i<planDone,cur=i===planDone;sp(latRing(0,0,r,z,36),t,(done?.95:cur?.75:.22)*(.5+m.bright*.6)*lpl,done?1.4:1,cur?[5,5]:null,done?.6:.3,cur?-m.rot*30:0)}}
+  if(planN&&lpl>.01)hit(P(Math.cos(-2.4)*.07,Math.sin(-2.4)*.07),4,'plan',`plan ${planDone}/${planN}`,'plan',lpl>.5);
+  if(m.state==='relaying'){const kk2=RM?.5:.5+.5*Math.cos(TAU*now/1000);if(!RM)ANIM=true;sp(latRing(0,0,.29+.02*kk2,0,48),BLUE,.4+.5*kk2,2,null,.5,0)}
+  // --- new information: nothing at rest; each mark in a fixed place, only while it has something to say ---
+  const R0=.38;// outside the original orb and the Remote Control clasp (.31 to .334), clear of both
+  const live=c.thinking&&c.thinking.live;
+  // thinking this turn: short arc inside the innermost ring, only while the turn has thinking
+  if(c.thinking&&c.thinking.turnMs&&(live||c.state!=='idle')&&lth>.01){const r=.042,len=phiOf(c.thinking.turnMs/1000);
+    sp(arcAt(r,-Math.PI/2,len),t,(live?1:.7)*lth,1.7,null,live?.9:.3,0);
+    hit(P(Math.cos(-Math.PI/2+len)*r,Math.sin(-Math.PI/2+len)*r),3,'think',`thinking ${Math.round(c.thinking.turnMs/1000)} s this turn${live?' · streaming':''}`,'think',lth>.5)}
+  // failed / refused: at the very centre, only when it happens
+  if(c.state==='failed')cross(cp,4*kk(),RED,1,2);else if(c.health&&c.health.refusedAt&&lh>.5)hollow(cp,3.4*kk(),t,.9,1.3);
+  // context gauge: from CTX_SHOW full, or right after a compaction / cut stream
+  const fill=ctxFill(c),recent=x=>x&&now-x<REL_MS,cmp=recent(c.compactAt)&&c.peakCtx,cut=recent(c.health&&c.health.cutAt);
+  if(fill!=null&&ld>.01&&(fill>=CTX_SHOW||cmp||cut)){const F=frameAt(0,0,false),hi=cmp&&c.ctx?clamp(c.peakCtx/c.ctx.window):null;fillRing(F,R0,fill,hi,cut&&lh>.5?1:0,t,.95*ld);
+    hit(P(Math.cos(-Math.PI/2+fill*TAU)*R0,Math.sin(-Math.PI/2+fill*TAU)*R0),3,'usage:core',`${c.name||'core'} · ${c.ctx.used.toLocaleString('en-US')} of ${c.ctx.window.toLocaleString('en-US')} tokens${cmp?` · before compaction ${c.peakCtx.toLocaleString('en-US')}`:''}`,'detail',ld>.5)}
+  const h=c.health||{},F=frameAt(0,0,false),rC=R0+.02;
+  // retry countdown: only while a retry is pending
+  if(h.retry&&lh>.01){const fr=retryFrac('core',h.retry,now);if(fr!=null){sp(farc(F,rC,-Math.PI/2,fr*TAU),t,lh,1.5,null,.45);ANIM=true;hit(P(0,-rC),3,'retry:core',`${c.name||'core'} · retry ${h.retry.attempt} of ${h.retry.max}`,'health',lh>.5)}}
+  // hooks: only when one errored or stopped the turn
+  if(c.hooks&&(c.hooks.errors||c.hooks.stopAt)&&lh>.01){hooksAt(F,R0-.02,c.hooks,t,lh);hit(P(0,R0+.01),3,'hooks:core',`hooks ${c.hooks.count} · errors ${c.hooks.errors||0}${c.hooks.stopAt?' · stopped continuing':''}`,'health',lh>.5)}
+  // the core replied: one sweep out from the orb for 2.6 s
+  if(c.replyAt&&lth>.01){const fr=(now-c.replyAt)/2600;if(fr>=0&&fr<1){if(RM)spoke(.3,.35,t,lth);else{spoke(.3,fr,t,lth);ANIM=true}}}
+  const stand=(c.standing||[]).map(x=>`${x.kind} ${x.name}`).join(', ');
+  hit(cp,.24*k,tgt,`${c.title||c.name||'core'}${c.model?' · '+c.model:''}${c.effort?' · effort '+c.effort:''} · ${c.state}${S.permissionMode?` · ${S.permissionMode} permissions`:''}${c.ask?' · '+c.ask.text:''}${stand?' · standing: '+stand:''}`,'core',true,c.ask?'you':'');
+  drawLink(cp);
+}
+// Remote Control: two half rings clasped around the core's equator. The lower, inner one is this Mac's hold (the rim's local side is down); the upper,
+// outer, brighter one is the person holding the same session from elsewhere (the rim's people side is up); the solid joints left and right are where they grip.
+// It moves only when that changes: the outer half comes in from outside and locks on connect, lets go and leaves on disconnect. In 3D the sphere dims its far side.
+function drawLink(cp){const u=OM.link;if(u<.01)return;const e=ease(u),k=PC.k,o=P(0,0,.12),hw=lerp(40,106,e),A=S.core.ask?.4:1;/* blue comes first */
+  const half=(r,mid,al)=>{let seg=[],was=null;const n=56,cut=()=>sp(seg,tint,al*A*(was?.25:1),1.2,null,was?0:.35);
+    for(let i=0;i<=n;i++){const a=(mid-hw+2*hw*i/n)*D,x=Math.cos(a)*r,y=Math.sin(a)*r,p=P(x,y,.12),far=tilt>.02&&PC.s*x+PC.c*y<0&&Math.hypot(p[0]-o[0],p[1]-o[1])<.3*k;
+      seg.push(p);if(was!=null&&far!==was){cut();seg=[p]}was=far}cut()};
+  half(.31,90,.6*e);half(lerp(.62,.334,e),-90,.95*Math.min(1,u*2.5));
+  const lock=clamp(u*8-7);if(lock>.01)for(const m of[0,Math.PI]){const w=(hw-90)*D;poly([...warc(0,0,.31,m-w,2*w,.12),...warc(0,0,.334,m-w,2*w,.12).reverse()],tint,.55*lock*A,true)}
+  if(S.watched)for(let i=1;i<=12;i++){const a=(i*30-90)*D,p=P(Math.cos(a)*.322,Math.sin(a)*.322,.12);if(Math.hypot(p[0]-cp[0],p[1]-cp[1])>.3*k)hit(p,6,'bridge','connected through Remote Control','frame',true)}}
+const arcAt=(r,a0,len)=>{const n=Math.max(3,Math.ceil(Math.abs(len)/(2*D)));const o=[];for(let i=0;i<=n;i++){const a=a0+len*i/n;o.push(P(Math.cos(a)*r,Math.sin(a)*r,0))}return o};
+
+// ---------- time ring ----------
+const TPt=(ph,k=1)=>[RT*k*Math.cos(ph),RT*k*Math.sin(ph)*Math.cos(TT),RT*k*Math.sin(ph)*Math.sin(TT)];
+const ringPts=(p0,p1,kr=1)=>{const n=Math.max(4,Math.ceil(Math.abs(p1-p0)/(1.5*D)));const o=[];for(let i=0;i<=n;i++)o.push(P(...TPt(p0+(p1-p0)*i/n,kr)));return o};
+const MERGE_PX=24,QUIET_MS=15*60_000;
+const fmtDur=s=>s<90?`${Math.round(s)} s`:s<5400?`${Math.round(s/60)} min`:`${(s/3600).toFixed(1)} h`;
+const when=sec=>sec>0?`in ${fmtDur(sec)}`:`${fmtDur(-sec)} ago`;
+function drawTime(now,lt){
+  const T=S.time||{},t=tint,k=.55+.3*tilt,forkSec=S.fork&&S.fork.at?(now-S.fork.at)/1000:null;
+  sp(ringPts(0,Math.PI),t,.6*k*lt,1.1,null,.2);
+  // past: default faint dashes, then the mode history on top (dotted silver = plan, dashed tint = live)
+  const pastSeg=(s0,s1,m,base)=>{const parts=forkSec!=null&&forkSec>s0&&forkSec<s1?[[s0,forkSec,1],[forkSec,s1,.4]]:[[s0,s1,forkSec!=null&&s0>=forkSec?.4:1]];
+    for(const[a0,a1,fa]of parts){const p0=-phiOf(a0),p1=-phiOf(a1);if(base)sp(ringPts(p0,p1),t,.32*k*fa*lt,1,[3,4],0);else if(m==='plan')sp(ringPts(p0,p1),SIL,.95*k*fa*lt,1.6,[.5,3.6],0);else sp(ringPts(p0,p1),t,.58*k*fa*lt,1,[3,4],0)}};
+  pastSeg(0,86400,'live',true);
+  const spans=(T.modeSpans||[]).map(s=>({m:s.mode,s0:Math.max(0,(now-(s.to??now))/1000),s1:Math.min(86400,(now-s.from)/1000)})).filter(s=>s.s1>s.s0);
+  for(const s of spans){pastSeg(s.s0,s.s1,s.m,false);if(s.m==='plan')hit(P(...TPt(-phiOf((s.s0+s.s1)/2))),5,'span:'+s.s1,`permissionMode plan · ${fmtDur(s.s1)} ago to ${s.s0<1?'now':fmtDur(s.s0)+' ago'}`,'time',lt>.5)}
+  const sorted=[...spans].sort((a,b)=>a.s0-b.s0);for(let i=1;i<sorted.length;i++)if(sorted[i].m!==sorted[i-1].m){const ph=-phiOf(sorted[i].s0);line(P(...TPt(ph,.95)),P(...TPt(ph,1.05)),MUTE,.85*lt,1.1,null,0)}
+  for(const s of[60,600,3600,21600])for(const sg of[1,-1]){const ph=phiOf(sg*s);line(P(...TPt(ph,.965)),P(...TPt(ph,1.035)),t,.55*k*lt,1,null,0)}
+  const n0=P(...TPt(0));line(P(...TPt(0,.9)),P(...TPt(0,1.1)),t,lt,2.4,null,.9);
+  // which way is the future on screen right now (fixes the old hover's upside-down wording)
+  const fut=P(...TPt(Math.PI/2)),futUp=fut[1]<n0[1];
+  hit(n0,5,'time:now',`Now · future ${futUp?'above':'below'}, past ${futUp?'below':'above'}`,'time',lt>.5);
+  const kz=kk();
+  // time-ring marks are quiet by design: small, thin, dim; your own turns and upcoming wake-ups a little stronger; counts live in the tap text
+  const mark=(sec,kind,tip,tg,al=1,n=1)=>{const ph=phiOf(sec),[x,y,z]=TPt(ph),p=P(x,y,z),c0=P(0,0,0),dir=Math.atan2(c0[1]-p[1],c0[0]-p[0]),fa=sec<0?Math.max(.18,1+sec/21600):1,
+    strong=kind==='you'||((kind==='wakeup'||kind==='wake')&&sec>0),a=al*fa*lt*(strong?.55:.22)*(n>1?1.15:1),S=kz*.62;
+    if(kind==='you')tri(p,dir,4.8*S,t,a,true);else if(kind==='session')tri(p,dir,4.8*S,t,a,false);
+    else if(kind==='wakeup'||kind==='wake'){hollow(p,5*S,t,a,1);if(sec>0)dot(p,1.4*S,t,a)}
+    else if(kind==='spawn')hollow(p,3.6*S,t,a,1);else if(kind==='trigger')diamond(p,4.5*S,t,a,true);
+    hit(p,5*kz,tg,tip,'time',lt>.5)};
+  // turn marks closer than MERGE_PX on screen (any kind, any tilt) fold into one: the most telling kind is drawn, a short bar says how many, the tap lists them
+  // turn marks and beads (wake-ups, triggers, helpers started) closer than MERGE_PX on screen fold into one mark: the most telling kind is drawn,
+  // a short bar says how many, the tap lists them. Host turns (the app's own) stay in the log only.
+  const PRI={you:6,trigger:5,wakeup:4,wake:4,spawn:3,session:2},NM={you:'you',trigger:'trigger',wakeup:'wake-up',wake:'wake-up',spawn:'helper started',session:'from a session'},groups=[];
+  const items=[...(T.marks||[]).filter(m=>m.origin!=='host').map(m=>({at:m.at,k:m.origin,tip:`turn · ${m.origin}${m.label?' · '+m.label:''}`})),...(T.beads||[]).map(b=>({at:b.at,k:b.kind,tip:b.tip||b.kind}))].sort((a,b)=>b.at-a.at);
+  for(const m of items){const q=P(...TPt(phiOf((m.at-now)/1000))),g=groups.find(g=>(g.at>now)===(m.at>now)&&Math.hypot(g.q[0]-q[0],g.q[1]-q[1])<MERGE_PX*kz);if(g){g.ms.push(m);if((PRI[m.k]||0)>(PRI[g.top.k]||0))g.top=m}else groups.push({q,at:m.at,ms:[m],top:m})}
+  groups.forEach((g,i)=>{const n=g.ms.length,nw=g.ms[0],old=g.ms[n-1],m=g.top,by={};for(const x of g.ms)by[NM[x.k]||x.k]=(by[NM[x.k]||x.k]||0)+1;
+    mark((m.at-now)/1000,m.k,n>1?`${n} marks · ${Object.entries(by).map(([k,v])=>v+' '+k).join(', ')} · ${when((old.at-now)/1000)} to ${when((nw.at-now)/1000)}`:`${m.tip} · ${when((m.at-now)/1000)}`,'mark:'+i,1,n)});
+  // running background tasks each get a lane (at most 3); an ended task stays for 15 min after it ends, then lives only in the log
+  const shown=(T.tasks||[]).filter(ts=>ts.to==null||now-ts.to<QUIET_MS).sort((a,b)=>(a.to==null?0:1)-(b.to==null?0:1)||b.from-a.from).slice(0,3);
+  shown.forEach((ts,i)=>{const s0=Math.min(86400,(now-ts.from)/1000),s1=ts.to==null?0:Math.max(0,(now-ts.to)/1000),kr=.935-i*.045,p0=-phiOf(s0),p1=-phiOf(s1);
+    const pts=ringPts(p0,p1,kr),n=pts.length-1,lead=Math.max(1,Math.round(n*.18)),al=(ts.to==null?.38:.2)*lt;// tasks: quiet
+    for(let j=0;j<n;j++)sp([pts[j],pts[j+1]],t,al*Math.min(1,(j+1)/lead),1.1,null,0);
+    if(ts.to==null)dot(P(...TPt(p1,kr)),1.8*kz,t,.5*lt);
+    hit(P(...TPt((p0+p1)/2,kr)),5,'task:'+i,`${ts.label} · ${ts.to==null?'running · '+fmtDur(s0):'ended '+fmtDur(s1)+' ago'}`,'time',lt>.5)});
+  const q=T.queued||[];q.forEach((x,i)=>{const p=P(...TPt(0,1.17+i*.06));tri(p,Math.PI,4.8*kz,t,lt,true);hit(p,5,'queued:'+i,`queued message · ${fmtDur((now-x.at)/1000)} waiting`,'time',lt>.5)});
+  if(S.fork&&S.fork.at){const sec=(now-S.fork.at)/1000,ph=-phiOf(sec),[x,y]=TPt(ph),dd=Math.hypot(x,y),ux=x/dd,uy=y/dd,b=1.95;let s=Infinity;
+    if(ux<0)s=Math.min(s,(-b-x)/ux);if(ux>0)s=Math.min(s,(b-x)/ux);if(uy<0)s=Math.min(s,(-b-y)/uy);if(uy>0)s=Math.min(s,(b-y)/uy);
+    const ex=x+ux*s,ey=y+uy*s;line(P(...TPt(ph,.95)),P(...TPt(ph,1.05)),MUTE,.85*lt,1.1,null,0);line(P(x,y),P(ex,ey),MUTE,.7*lt,.8,[3,4],0);
+    sp(warc(ex,ey,.07,0,TAU),t,.7*lt,1.2,null,.3);sp(warc(ex,ey,.092,0,TAU),t,.35*lt,.9,[1,3],0);
+    hit(P(ex-ux*.05,ey-uy*.05),8,'fork',`forked from ${S.fork.fromTitle||S.fork.from} · ${fmtDur(sec)} ago`,'time',lt>.5)}
+}
+
+// ---------- the rim ----------
+// An arc's shape says what the connector can do: length = how many tools it offers, thickness inward = tools that only read,
+// thickness outward = tools that change things, a dashed outline = not connected. Its light says what it is doing: lit = in use now,
+// then cooling over some minutes; used earlier = a soft outline; never used = barely there. In 3D its height = calls in the last 15 min.
+function stepRim(dt){for(const p of PORTS.values()){if(p.tA==null)continue;const da=wrapA((p.tA-p.angle)*D)/D,dh=p.tH-p.half;
+  if(RM||Math.abs(da)+Math.abs(dh)<.02){p.angle=p.tA;p.half=p.tH;continue}const k=1-Math.exp(-dt*5);p.angle+=da*k;p.half+=dh*k;ANIM=true}}
+function drawPorts(now){
+  const lr=lay('rim'),lc=lay('calls'),t=tint,detail=clamp((cam.z-1.5)/.6);
+  const icons=[];let pi=-1;for(const p of PORTS.values()){pi++;const a=p.angle*D,h=p.half*D,tgt='port:'+p.id,lit={},ts=p.tools||[];
+    let heat=0;for(const c of S.calls)if(c.port===p.id){if(now-c.t0<900000)heat++;const v=c.t1==null?1:Math.max(0,1-(now-c.t1)/4000);if(v>0){if(c.t1!=null)ANIM=true;lit[c.toolIndex]=Math.max(lit[c.toolIndex]||0,v)}}
+    const g=rimOf(p,now,pi),light=Math.max(g.use,g.intro*.7,tapLbl===tgt?.8:0),warm=p.lastAt?Math.exp(-(now-p.lastAt)/300000):0,off=p.status&&p.status!=='ready';
+    const w=ts.filter(x=>x.write).length,pr=rimR(p),rI=pr-(ts.length>w?.011+.0085*Math.log2(1+ts.length-w):.005),rO=pr+(w?.011+.0085*Math.log2(1+w):.005);
+    const edge=lerp(off?.2:p.used?.42+.22*warm:.13,1,light)*lr,fill=off?0:lerp(p.used?.13+.1*warm:.008,.4,light)*lr,a0=a-h+.7*D,len=Math.max(.2*D,(2*h-1.4*D)*g.grow);
+    const H=tilt*g.grow*(p.used?.02+.08*Math.min(1,heat/6)+.02*g.use:.004),dash=off?[2,4]:null,gl=light*.8;
+    if(g.grow>.01&&lr>.01){const tO=warc(0,0,rO,a0,len,H),tI=warc(0,0,rI,a0,len,H),e=tO.length-1;
+      if(H>.006){const bO=warc(0,0,rO,a0,len,0),bI=warc(0,0,rI,a0,len,0);poly([...bO,...[...tO].reverse()],t,fill*.6,true);poly([...bI,...[...tI].reverse()],t,fill*.28,true);
+        for(const q of[0,e])poly([bO[q],tO[q],tI[q],bI[q]],t,fill*.7,true);sp(bO,t,edge*.35,.8,dash,0);line(bO[0],tO[0],t,edge*.5,.8,dash,0);line(bO[e],tO[e],t,edge*.5,.8,dash,0)}
+      if(fill>.005)poly([...tO,...[...tI].reverse()],t,fill,true);
+      sp(tO,t,edge,1.1,dash,gl);sp(tI,t,edge*.7,.9,dash,gl*.5);line(tI[0],tO[0],t,edge*.8,1,dash,0);line(tI[e],tO[e],t,edge*.8,1,dash,0);
+      // tools are grooves across the arc, reads on the inner side, writes on the outer: the one in use glows, the rest show while the arc is lit or when you zoom in
+      const ga=Math.max(light*.35*PH(),detail*.4)*g.grow;
+      ts.forEach((tl,i)=>{const L=lit[i]||0;if(ga<.02&&!L)return;const n=notch(p,i);if(!n)return;const r0=tl.write?pr+.003:rI+.004-.02*L,r1=tl.write?rO-.004+.02*L:pr-.003;
+        line(P(Math.cos(n.a)*r0,Math.sin(n.a)*r0,H),P(Math.cos(n.a)*r1,Math.sin(n.a)*r1,H),t,Math.max(ga,L)*lr,.9+1.4*L,null,L)})}
+    const top=P(Math.cos(a)*pr,Math.sin(a)*pr,H);
+    if(tilt>.05&&p.used&&lr>.01)line(P(Math.cos(a)*pr,Math.sin(a)*pr,0),P(Math.cos(a)*pr,Math.sin(a)*pr,-1.4),t,.1*tilt*lr,1,[2,5],0);/* the line finished calls sink along */
+    if(g.use>.02&&lr>.01)glowAt(top,34*kk(),t,.34*g.use*g.grow*lr);
+    // errors keep their × at the connector, even with calls hidden
+    let errOn=p.errAt!=null&&now-p.errAt<6000;if(errOn)ANIM=true;
+    if(!errOn&&lc<.5)for(const c of S.calls)if(c.port===p.id&&c.st==='err'&&callAlpha(c,now).al>.02){errOn=true;break}
+    if(errOn)cross(top,4.5,RED,1,2);
+    const ia=Math.max(g.icon*g.grow,tapLbl===tgt?.9:0)*Math.max(lr,.6),ga2=Math.max(g.use,tapLbl===tgt?.9:0)*g.grow;/* zooming in does not bring icons out: only use or a tap does */
+    if(ia>.01)icons.push([Math.sin(a+yaw),p,a,H,off?MUTE:t,ia*(off?.6:1),p.gate&&lr>.01?ga2*lr:0]);else p.ic=null;// the roof over an icon: can reach people, usually needs approval
+    hit(top,Math.max(6,h*PC.k*.7*pr),tgt,portText(p,now),'port',true,errOn?'err':'');
+    // outputs: pins at the port (PR, published page)
+    (p.pins||[]).slice(-4).forEach((pn,i)=>{const ptg='pin:'+p.id+':'+i,L=lay('outputs',ptg);const pa=(p.angle-p.half+1.5+i*Math.min(3.5,(2*p.half-3)/3))*D,r0=rimR(p)-.124,r1=rimR(p)-.085;
+      const q=P(Math.cos(pa)*r1,Math.sin(pa)*r1);hit(q,4,ptg,`${pn.kind==='pr'?'pull request':'published'} · ${pn.label}`,'outputs',L>.5);
+      if(L>.01){wrad(pa,r0,r1,t,.85*L,1.1,.2);dot(q,2.7*kk(),t,L)}});
+    if(p.id==='files')drawFiles(p,now)}
+  icons.sort((x,y)=>x[0]-y[0]);for(const[,...q]of icons)drawIcon(...q);// after every arc, the far side first, so a nearer icon stands in front
+}
+const fileAng=(p,i)=>{const n=Math.min(32,(p.files||[]).length)||1;return(p.angle+(i-(n-1)/2)*Math.min(2.8,44/n))*D};// the files themselves, under the Files arc
+function drawFiles(p,now){const fs=(p.files||[]).slice(0,32),t=tint;
+  fs.forEach((fl,i)=>{const tg='file:'+fl.path,fresh=fl.changedAt&&now-fl.changedAt<QUIET_MS,a=fileAng(p,i),q=P(Math.cos(a)*.394,Math.sin(a)*.394);
+    // files changed in the last 15 min stay bright; older ones nearly vanish (still tappable, still in the log)
+    const L=Math.max(lay('outputs',tg)*(fresh?1:.14)*(fl.diag?1:PH()),revA(tg));
+    hit(q,4,tg,`${fl.path} · +${fl.add||0} −${fl.rem||0}${fl.diag?` · ${fl.diag} diagnostic${fl.diag>1?'s':''}`:''}${fl.outsideAt?' · edited outside the agent':''}`,'outputs',L>.5,fl.diag?'err':'');
+    if(L<.01)return;wrad(a,.384,.404,t,.95*L,1.4,.3);
+    for(let j=0;j<Math.min(4,fl.diag||0);j++){const r=.458+j*.034;cross(P(Math.cos(a)*r,Math.sin(a)*r),2.5*kk(),RED,L,1.5)}
+    if(fl.outsideAt&&now-fl.outsideAt<QUIET_MS){const u=RM?1:clamp((now-fl.outsideAt)/1500),e=ease(u),r=lerp(RIN-.01,.448,e),half=1.6*D;if(u<1)ANIM=true;
+      const tail=lerp(.05,.16,1-Math.abs(.5-e)*2)+(u>=1?-.02:0);
+      for(let j=0;j<5;j++){const r0=r+.014+j*tail/5,r1=r0+tail/5;if(r1>RIN)break;wrad(a,r0,r1,t,.55*(1-j/5)*(u>=1?.55:1)*L,1,0)}
+      sp(warc(0,0,r,a-half,2*half),t,L,1.9,null,.6)}});
+}
+
+// ---------- cues: attention glows in place and says one line; never moves the view ----------
+const SC={q:[],last:-1e9,cur:null,man:null};
+const tgtOfEv=e=>e.target?(e.target.kind==='agent'?(e.target.id==='core'?'core':'agent:'+e.target.id):e.target.kind+':'+e.target.id):(e.agent&&e.agent!=='core'?'agent:'+e.agent:'core');
+function cueFromEvent(e){if(!S)return null;let prio=0,cls='';
+  if(e.type==='error'){prio=2;cls='err'}
+  else if(e.type==='pr'||e.type==='publish')prio=4;
+  else if(e.type==='result'&&e.target&&e.target.kind==='call'){const c=S.calls.find(x=>x.id===e.target.id);if(c&&c.fx==='speak'&&c.st==='ok')prio=3}
+  else if(e.type==='retry'){const a=e.agent==='core'?S.core:(S.agents.find(x=>x.id===e.agent)||{}),r=a.health&&a.health.retry;if(r&&r.max-r.attempt<=2)prio=2}
+  if(!prio)return null;return{tgt:tgtOfEv(e),reason:e.text+(e.dim?' · '+e.dim:''),cls,prio,real:performance.now()}}
+function pushCue(c){const m=[SC.cur,...SC.q].filter(Boolean).find(x=>x.tgt===c.tgt&&Math.abs(c.real-x.real)<=3000);
+  if(m){if(c.prio<m.prio)Object.assign(m,{prio:c.prio,reason:c.reason,cls:c.cls});return}SC.q.push(c)}
+function cueTick(n){SC.q=SC.q.filter(x=>n-x.real<15000).sort((a,b)=>a.prio-b.prio||a.real-b.real);
+  if(SC.cur&&n-SC.cur.start>5000)SC.cur=null;
+  const nx=SC.q[0];if(nx&&n-SC.last>=10000&&(!SC.cur||nx.prio<SC.cur.prio)){SC.q.shift();SC.cur={...nx,start:n};SC.last=n}
+  if(SC.man&&n-SC.man.real>5000)SC.man=null}
+function youCues(){const o=[];if(!S)return o;if(S.core.ask)o.push({tgt:'core',reason:S.core.ask.text,cls:'you',prio:1});
+  for(const a of S.agents)if(a.ask&&a.gone==null)o.push({tgt:'agent:'+a.id,reason:a.ask.text,cls:'you',prio:1});return o}
+const cueRGB=c=>c.cls==='you'?BLUE:c.cls==='err'?RED:tint;
+const onScreen=p=>p&&p[0]>=V.x+6&&p[0]<=V.x+V.w-6&&p[1]>=V.y+6&&p[1]<=V.y+V.h-6;
+
+// ---------- labels (DOM pool, from the push model) ----------
+const LB=new Map(),lbRoot=$('labels');
+const want=(key,text,cls,p,r,opa,fs,box)=>({key,text,cls,p,r,opa:opa??1,fs:fs??14,box});
+function placeLabels(list){const seen=new Set(),core=POS.get('core')?[POS.get('core').x,POS.get('core').y]:Vc();
+  for(const L of list){seen.add(L.key);let d=LB.get(L.key);if(!d){d=document.createElement('div');d.className='lbl';lbRoot.appendChild(d);LB.set(L.key,d)}
+    if(d.textContent!==L.text)d.textContent=L.text;const cls='lbl '+(L.cls||'');if(d.className!==cls)d.className=cls;d.style.fontSize=f1(L.fs)+'px';d.style.opacity=L.opa.toFixed(3);
+    const w=d.offsetWidth,h=d.offsetHeight,p=L.p,r=L.r,gap=10;let ux=p[0]-core[0],uy=p[1]-core[1];const n=Math.hypot(ux,uy);if(n<4){ux=0;uy=1}else{ux/=n;uy/=n}
+    let x,y;const fits=x=>x>=V.x+8&&x+w<=V.x+V.w-8;
+    if(Math.abs(ux)>=.45){x=ux<0?p[0]-r-gap-w:p[0]+r+gap;y=p[1]-h/2;if(!fits(x)){x=p[0]-w/2;y=uy>=0?p[1]+r+gap:p[1]-r-gap-h}}
+    else{x=p[0]-w/2;y=uy<0?p[1]-r-gap-h:p[1]+r+gap}
+    const x0=x,y0=y;x=clamp(x,V.x+8,Math.max(V.x+8,V.x+V.w-8-w));y=clamp(y,V.y+6,Math.max(V.y+6,V.y+V.h-6-h));
+    if(L.key.startsWith('name-')&&Math.hypot(x-x0,y-y0)>20)d.style.opacity=0;
+    d.style.transform=`translate(${f1(x)}px,${f1(y)}px)`}
+  for(const[k,d]of LB)if(!seen.has(k)){d.remove();LB.delete(k)}}
+const MK=new Map();
+function markers(list){const seen=new Set(),c=Vc();
+  for(const m of list){seen.add(m.key);let b=MK.get(m.key);
+    if(!b){b=document.createElement('button');b.className='mk';b.innerHTML='<svg viewBox="-11 -11 22 22" aria-hidden="true"><circle r="8" fill="#0a0603" stroke-width="1.6"/><path d="M-3 -4L3 0L-3 4" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      b.addEventListener('click',()=>{const w=tgtWorld(b.dataset.t);if(w)animTo({x:w[0],y:w[1]},450)});app.appendChild(b);MK.set(m.key,b)}
+    b.dataset.t=m.tgt;b.setAttribute('aria-label',m.text);
+    const sv=b.querySelector('svg');sv.querySelector('circle').setAttribute('stroke',`rgb(${m.rgb})`);sv.querySelector('path').setAttribute('stroke',`rgb(${m.rgb})`);
+    const dx=m.p[0]-c[0],dy=m.p[1]-c[1],ins=22,hx=V.w/2-ins,hy=V.h/2-ins,t=Math.min(hx/Math.abs(dx||1e-6),hy/Math.abs(dy||1e-6)),x=c[0]+dx*t,y=c[1]+dy*t,ang=Math.atan2(dy,dx)/D;
+    sv.querySelector('path').setAttribute('transform',`rotate(${f1(ang)})`);b.style.transform=`translate(${f1(x)}px,${f1(y)}px)`;
+    if(m.ping&&!b.classList.contains('ping')){b.classList.add('ping');setTimeout(()=>b.classList.remove('ping'),1600)}
+    m.at=[x,y]}
+  for(const[k,b]of MK)if(!seen.has(k)){b.remove();MK.delete(k)}}
+function tgtWorld(t){const h=POS.get(t);if(!h)return null;return toWorld([h.x,h.y])}
+const layerOf=t=>{const h=POS.get(t);return h?h.layer:null};
+
+// ---------- per frame ----------
+let rafId=0,lastNow=performance.now(),tapLbl=null,rowTgt=null,depthA=1;
+function wake(){if(!rafId&&!document.hidden)rafId=requestAnimationFrame(frame)}
+function frame(nowP){rafId=0;const dt=Math.min(.05,(nowP-lastNow)/1000);lastNow=nowP;ANIM=false;
+  if(camA){const u=Math.min(1,(nowP-camA.t0)/camA.ms),e=1-(1-u)**3,a=camA.from,b=camA.to;cam.z=Math.exp(Math.log(a.z)+(Math.log(b.z)-Math.log(a.z))*e);cam.x=a.x+(b.x-a.x)*e;cam.y=a.y+(b.y-a.y)*e;if(u>=1)camA=null;ANIM=true}
+  if(vel&&!dragging){const k=K(),v=viewOf([cam.x,cam.y]),L=lim(cam.z),out=Math.abs(v[0])>L[0]+.5/k||Math.abs(v[1])>L[1]+.5/k;
+    setPanView([v[0]-vel[0]*dt/k,v[1]-vel[1]*dt/k],false);const dec=Math.exp(-dt*(out?14:3.2));vel=[vel[0]*dec,vel[1]*dec];ANIM=true;
+    if(Math.hypot(vel[0],vel[1])<20){vel=null;settle()}}
+  if(tiltA){const u=Math.min(1,(nowP-tiltA.t0)/450),e=1-(1-u)**3;tilt=tiltA.from[0]+(tiltA.to[0]-tiltA.from[0])*e;yaw=tiltA.from[1]+(tiltA.to[1]-tiltA.from[1])*e;sync3d();if(u>=1)tiltA=null;ANIM=true}
+  if(fadeA){const u=RM?1:Math.min(1,(nowP-fadeA.t0)/fadeA.ms);sceneA=fadeA.from+(fadeA.to-fadeA.from)*u;if(u>=1)fadeA=null;else ANIM=true}
+  for(const k of LK){const tg=OFF.has(k)?0:1;if(LA[k]!==tg){if(RM)LA[k]=tg;else{LA[k]=tg>LA[k]?Math.min(1,LA[k]+dt/.2):Math.max(0,LA[k]-dt/.2);ANIM=true}}}
+  if(REV){if(performance.now()>REV.until)REV=null;else ANIM=true}
+  if(S){stepRim(dt);stepAgents(dt,tnow());cueTick(nowP)}
+  upd();render(nowP);
+  if(ANIM||dragging)wake()}
+function render(nowP){
+  const W=cv.width,H=cv.height;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);ctx.setTransform(dpr,0,0,dpr,0,0);
+  HITS=[];POS=new Map();
+  if(!S){placeLabels([]);markers([]);return}
+  const now=tnow();
+  // diving into a session satellite: past a threshold the parent crossfades into that session's own orb
+  depthA=1;
+  if(!pendingFocus&&!fadeA&&!navPending){let best=null;const ss=shortSide(),c=Vc();
+    if(lay('helpers')>.5)for(const d of AG.values()){if(!d.a||d.a.kind!=='session'||d.al<.5||!d.pos)continue;const s=P(d.pos[0],d.pos[1]),rr=(satR(d.a,true)+.062)*PC.k/ss,dc=Math.hypot(s[0]-c[0],s[1]-c[1])/ss;if(dc<.35&&(!best||rr>best.rr))best={id:d.a.id,rr}}
+    if(best&&best.rr>.3){depthA=1-clamp((best.rr-.3)/.15);if(best.rr>=.45){enterChild(best.id);return}}
+    else if(cam.z<.95&&S.trail&&S.trail.length>1){depthA=clamp((cam.z-.78)/.17);if(cam.z<=.79){exitChild();return}}}
+  ctx.globalAlpha=sceneA*depthA;ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
+  const t=tint,act={make:0,look:0,shared:0,speak:0};for(const c of S.calls)if(c.t1==null)act[c.fx]=(act[c.fx]||0)+1;const lv=n=>Math.min(2,n||0);
+  const ring0=(r,a,w,dash,gl)=>sp(warc(0,0,r,0,TAU),t,a,w,dash,gl);
+  ring0(FX.mac.make,.2+.2*lv(act.make),1,[2,4],.1+.35*lv(act.make));ring0(RIN,.13+.12*lv(act.look),1,null,.1);ring0(ROUT,.13+.25*lv(act.shared),1,null,.1);ring0(FX.world.speak,.12+.25*lv(act.speak),1,[4,6],.1);
+  const lt=lay('time');if(lt>.01)drawTime(now,lt);
+  drawPorts(now);
+  const lc=lay('calls');
+  for(const c of S.calls){const l=lay('calls','call:'+c.id);drawCall(c,now,l)}
+  // helpers: strands (blue to whoever waits on you, always), satellites, report dots
+  const lh=lay('helpers'),blue=new Set();for(const d of AG.values())if(d.a&&d.a.ask){let x=d.a;while(x&&x.id){blue.add(x.id);const pp=AG.get(x.parent);x=pp&&pp.a}}
+  for(const d of AG.values()){if(!d.a||!d.pos)continue;const pp=d.a.parent==='core'?[0,0]:(AG.get(d.a.parent)||{}).pos||[0,0];
+    if(blue.has(d.a.id))line(P(...pp),P(...d.pos),BLUE,.85*d.al,1.6,null,.5);
+    else if(!isQuiet(d.a)){const l=lay('helpers','agent:'+d.a.id);if(l>.01)drawLinks(d,d.al*l)}}// quiet helpers carry no strand
+  drawReach(lh);
+  const order=[...AG.values()].filter(d=>d.a&&d.pos).sort((a,b)=>(a.a.level||1)-(b.a.level||1));
+  const oq=openQ();
+  for(const d of order)drawSat(d,now,lay('helpers','agent:'+d.a.id)*(d.q?oq:1));
+  if(oq<.99)for(const[par,c]of CL)drawCluster(par,c,now,lay('helpers','cluster:'+par)*(1-oq));
+  drawCore(now);
+  if(WAVE){const r=(nowP-WAVE.t0)/1000*1.6;if(r>4.2)WAVE=null;else{ANIM=true;sp(warc(0,0,r,0,TAU),t,Math.max(0,.6-r/7),1.4)}}
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  // overlay: cue glows, the ring a hovered log row draws
+  const lcu=lay('cues'),lab=[],taken=new Set(),mks=[];
+  if(tapLbl){const h=POS.get(tapLbl);if(h&&h.vis&&onScreen([h.x,h.y])){lab.push(want('tap',h.text,h.cls,[h.x,h.y],h.r));taken.add(tapLbl)}else if(h&&!h.vis)tapLbl=null}
+  const all=[...youCues(),SC.cur,SC.man].filter(Boolean);
+  for(const cu of all){const h=POS.get(cu.tgt);if(!h)continue;const isYou=cu.cls==='you',manual=cu===SC.man,L=isYou||manual?1:lcu;if(L<.01)continue;const rgb=cueRGB(cu),p=[h.x,h.y];
+    if(onScreen(p)){if(!isYou&&!manual)continue;/* errors, pull requests and sent messages keep to their marks; the words are in the log and on a tap */if(!taken.has(cu.tgt)){lab.push(want('cue-'+cu.tgt,cu.reason,cu.cls,p,h.r,L));taken.add(cu.tgt)}
+      const age=(nowP-(cu.real||cu.start||nowP))/1000,pulsing=manual&&age<3,ph=RM?.25:((age%1.4)/1.4);if(pulsing&&!RM)ANIM=true;
+      if(pulsing){ctx.beginPath();ctx.arc(p[0],p[1],h.r+6+14*ph,0,TAU);ctx.lineWidth=2;ctx.strokeStyle=`rgba(${rgb},${(.65*(1-ph)*L).toFixed(3)})`;ctx.stroke()}}
+    else mks.push({key:cu.tgt,tgt:cu.tgt,p,rgb,text:isYou||manual?cu.reason:'',ping:cu.ping,cls:cu.cls})}
+  if(rowTgt){const h=POS.get(rowTgt);if(h&&onScreen([h.x,h.y])){ctx.beginPath();ctx.arc(h.x,h.y,h.r+6,0,TAU);ctx.lineWidth=1.4;ctx.strokeStyle=`rgba(${INK},.9)`;ctx.stroke()}}
+  // no names on their own, at any zoom or screen size: letters and icons say who and what, a tap or hover gives the name
+  markers(mks);
+  for(const m of mks)if(m.at&&m.text)lab.push(want('mk-'+m.key,m.text,m.cls,m.at,16));
+  placeLabels(lab);
+  statusLine();
+}
+
+// ---------- header ----------
+const SW={thinking:'thinking',listening:'listening',waiting:'waiting on helpers',idle:'idle',working:'working',away:'away',failed:'failed'};
+const fmtMs=ms=>{const s=Math.round(ms/1000),m=Math.floor(s/60),ss=s%60;return m?`${m}m ${String(ss).padStart(2,'0')}s`:`${ss}s`};
+let stHTML='';
+function statusLine(){if(!S)return;const c=S.core,live=S.agents.filter(a=>a.gone==null),wk=live.filter(a=>a.state==='working').length,nu=live.filter(a=>a.ask).length+(c.ask?1:0),plan=c.plan||[];
+  const h=`<b${c.ask?' class="you"':''}>${esc(c.ask?'needs you':SW[c.state]||c.state)}</b>${c.ask?` · <span class="you">${esc(c.ask.text)}</span>`:''} · ${esc(S.mode)} · ${live.length?`${live.length} helper${live.length>1?'s':''}${wk?`, ${wk} working`:''}`:'no helpers'}${nu&&!(nu===1&&c.ask)?` · <span class="you">${nu} need${nu>1?'':'s'} you</span>`:''}${plan.length?` · plan ${plan.filter(s=>s==='completed').length}/${plan.length}`:''} · ${S.ports.length} connectors, ${S.ports.reduce((n,p)=>n+p.tools.length,0)} tools`;
+  const tb=$('htab');tb.classList.toggle('you',nu>0);tb.classList.toggle('err',!nu&&c.state==='failed');
+  if(h!==stHTML&&!offline){stHTML=h;$('st').innerHTML=h}}
+function renderHeader(){const s=S,hd=s.header;$('tot').hidden=!hd;
+  if(hd)$('tot').textContent=[hd.costUSD!=null?`$${hd.costUSD.toFixed(2)}`:null,hd.linesAdded!=null?`+${hd.linesAdded} −${hd.linesRemoved||0} lines`:null,hd.toolMs!=null?`tools ${fmtMs(hd.toolMs)}`:null,hd.apiMs!=null?`API ${fmtMs(hd.apiMs)}`:null].filter(Boolean).join(' · ');
+  const trail=s.trail||[],top=trail[0]?trail[0].id:s.root,sel=$('rootSel');
+  const opts=(s.roots||[]).map(r=>`<option value="${esc(r.id)}"${r.id===top?' selected':''}>${esc(r.title)}${r.kids?` · ${r.kids} session${r.kids>1?'s':''}`:''}</option>`).join('');
+  if(sel.dataset.k!==opts){sel.innerHTML=opts||'<option>No sessions found</option>';sel.dataset.k=opts}
+  const nav=$('crumbs'),ck=trail.map(c=>c.id+'|'+c.title).join('>');
+  if(nav.dataset.k!==ck){nav.dataset.k=ck;nav.hidden=trail.length<2;nav.innerHTML=trail.length<2?'':trail.map((c,i)=>i<trail.length-1?`<button type="button" data-id="${esc(c.id)}" title="Up to ${esc(c.title)}">${esc(c.title)}</button><span aria-hidden="true">›</span>`:`<span aria-current="page" title="${esc(c.title)}">${esc(c.title)}</span>`).join('');if(isM)layout()}}
+
+// ---------- live data: reconcile each poll ----------
+function sync(s,raw){
+  if(!s.core){if(S||!stHTML){S=null;AG.clear();PORTS.clear();stHTML='-';$('st').textContent='No Claude Code sessions yet. The first one shows up here by itself.';hdrOpen(true);wake()}return}
+  const changed=raw!==lastKey;lastKey=raw;
+  const wasFirst=first;S=s;recv=performance.now();
+  const nm=s.mode==='plan'?'plan':'live';if(nm!==mode){if(!wasFirst)WAVE={t0:performance.now()};mode=nm;tint=mode==='plan'?SIL:AMB;document.body.className='mode-'+mode}
+  if(wasFirst){BOOT0=recv;RIM.clear()}
+  // arcs keep where they were drawn and slide to their new place when the ring makes room for a connector
+  const was=new Map(wasFirst?[]:PORTS);PORTS.clear();for(const p of s.ports||[]){p.tA=p.angle;p.tH=p.half;const o=was.get(p.id);if(o){p.angle=o.angle;p.half=o.half}PORTS.set(p.id,p)}
+  const ids=new Set();let si=0;
+  for(const a of s.agents||[]){ids.add(a.id);let d=AG.get(a.id);
+    if(!d){d={id:a.id,ang:null,dist:wasFirst?null:0,al:wasFirst?1:0,seed:(si*1.7)%TAU};AG.set(a.id,d)}
+    d.a=a;d.left=null;si++}
+  for(const[id,d]of AG)if(!ids.has(id)&&d.left==null)d.left=performance.now();
+  // a lane offset for calls running together on one connector and reach
+  const busy=new Map();for(const c of [...s.calls].sort((a,b)=>a.t0-b.t0)){if(CALLDR.has(c.id))continue;
+    const key=c.port+'|'+c.fx,live=s.calls.filter(x=>x.port===c.port&&x.fx===c.fx&&x.t1==null&&x.t0<c.t0&&x.id!==c.id).length;CALLDR.set(c.id,c.t1==null?Math.min(live,2)*.035:0)}
+  for(const e of s.events||[])if(!seenEv.has(e.id)){seenEv.add(e.id);if(wasFirst)continue;const c=cueFromEvent(e);if(c)pushCue(c)}
+  if(pendingFocus){const d=AG.get(pendingFocus);agentTargets(s.now);for(const x of AG.values()){x.ang=x.tAng;x.dist=x.tDist}stepAgents(0,s.now);
+    if(d&&d.pos){const z=clamp(.28*shortSide()/((satR(d.a,true)+.062)*kFit),1,maxZ());cam={z,x:d.pos[0],y:d.pos[1]}}else cam={z:1,x:0,y:0};
+    pendingFocus=null;sceneA=0;fadeA={from:0,to:1,t0:performance.now(),ms:300}}
+  if(wasFirst&&fadeA==null&&sceneA<1){sceneA=0;fadeA={from:0,to:1,t0:performance.now(),ms:300}}
+  first=false;offline=false;renderHeader();if(changed)markLog();wake()}
+let pollTimer=null,polling=false;
+async function poll(){clearTimeout(pollTimer);if(document.hidden)return;const asked=root;polling=true;
+  try{const r=await fetch('/api/state'+(asked?'?root='+encodeURIComponent(asked):''),{cache:'no-store'});if(!r.ok)throw new Error(String(r.status));const txt=await r.text(),s=JSON.parse(txt);
+    if(asked===root){if(!root&&s.root){root=s.root;history.replaceState(history.state,'',urlFor(root))}sync(s,txt.replace(/"now":\d+,?/,''))}}
+  catch(e){if(!offline){offline=true;stHTML='';$('st').innerHTML='<span class="off">offline · is the server still running?</span>'}}
+  polling=false;pollTimer=setTimeout(poll,1000)}
+const pollNow=()=>{clearTimeout(pollTimer);poll()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(pollTimer);if(rafId){cancelAnimationFrame(rafId);rafId=0}}else{pollNow();wake()}});
+
+// ---------- levels: ?root= is the only thing that persists; browser back walks the zoom levels ----------
+const urlFor=id=>'?'+[id?'root='+encodeURIComponent(id):'',OFF.size?'layers='+[...OFF].join(','):'',TEST?'test=1':''].filter(Boolean).join('&');
+function resetLevel(){BOOT0=performance.now();RIM.clear();S=null;first=true;AG.clear();CALLDR.clear();seenEv=new Set();SC.q=[];SC.cur=null;SC.man=null;tapLbl=null;REV=null;agentF='all';LOG=[];markLog();lastKey=''}
+function enterChild(id){history.pushState({root:id,from:root},'',urlFor(id));root=id;resetLevel();vel=null;camA=null;cam={z:1.6,x:0,y:0};if(g&&g.type==='two'){g.z0=cam.z;g.d0=g.d;g.anchor=toWorld(g.m)}sceneA=0;pollNow();wake()}
+function goUp(toId,focus){const from=root;root=toId;resetLevel();vel=null;camA=null;pendingFocus=focus?from:null;cam={z:1,x:0,y:0};if(g&&g.type==='two'){g.z0=cam.z;g.d0=g.d;g.anchor=toWorld(g.m)}sceneA=0;pollNow();wake()}
+let navPending=false;
+function exitChild(){if(navPending)return;const tr=S.trail,par=tr[tr.length-2].id;if(history.state&&history.state.from===par){navPending=true;history.back();setTimeout(()=>{navPending=false},1500);return}history.replaceState({root:par},'',urlFor(par));goUp(par,true)}
+addEventListener('popstate',()=>{navPending=false;const id=new URLSearchParams(location.search).get('root')||'';if(id===root)return;
+  const up=S&&(S.trail||[]).some(c=>c.id===id);if(up)goUp(id,true);else{root=id;resetLevel();cam={z:AG.has(id)?1.6:1,x:0,y:0};sceneA=0;pollNow()}});
+const hdrOpen=o=>{app.classList.toggle('hdr-open',o);$('htab').setAttribute('aria-expanded',String(o));$('hdr').inert=!o};$('hdr').inert=true;
+$('htab').addEventListener('click',e=>{e.stopPropagation();hdrOpen(!app.classList.contains('hdr-open'))});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&app.classList.contains('hdr-open')){hdrOpen(false);e.stopPropagation()}});
+$('crumbs').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;history.pushState({root:b.dataset.id},'',urlFor(b.dataset.id));goUp(b.dataset.id,false)});
+$('rootSel').onchange=e=>{const id=e.target.value;history.replaceState({root:id},'',urlFor(id));root=id;resetLevel();cam={z:1,x:0,y:0};tilt=0;yaw=0;sync3d();pollNow()};
+
+// ---------- direct manipulation (from the push model), the same on touch and mouse ----------
+const tip=$('tip');
+function cands(sx,sy){const R=22,out=[];for(const h of HITS){if(!h.vis)continue;const d=Math.max(0,Math.hypot(h.x-sx,h.y-sy)-Math.min(h.r,60));if(d<=R)out.push({tgt:h.tgt,d,z:h.tgt==='core'?3:h.tgt.startsWith('agent:')?0:1})}
+  const best=new Map();for(const c of out)if(!best.has(c.tgt)||best.get(c.tgt).d>c.d)best.set(c.tgt,c);return[...best.values()].sort((a,b)=>a.d-b.d||a.z-b.z)}
+let lastTap=null,tap1=null;
+function onTap(sx,sy,now){
+  if(tap1&&now-tap1.t<300&&Math.hypot(tap1.x-sx,tap1.y-sy)<30){tap1=null;if(cam.z>1.05)animTo({z:1,x:0,y:0});else{const A=toWorld([sx,sy]),c=Vc(),k=kFit*3,d=inv(Mx(),[(sx-c[0])/k,(sy-c[1])/k]);let F=[A[0]-d[0],A[1]-d[1]];const z0=cam.z;cam.z=3;const v=clampV(viewOf(F),lim(3));F=worldOf(v);cam.z=z0;animTo({z:3,x:F[0],y:F[1]})}return}
+  tap1={x:sx,y:sy,t:now};
+  const list=cands(sx,sy);if(!list.length){tapLbl=null;lastTap=null;wake();return}
+  {/* tapping or clicking a session's orb drills into it (its own orb); helpers without their own session just show their line */
+    const t0=list[0].tgt,id=t0.startsWith('agent:')?t0.slice(6):null,d=id&&AG.get(id);
+    if(d&&d.a&&d.a.kind==='session'&&!id.includes('/')){tap1=null;lastTap=null;tapLbl=null;enterChild(id);return}
+    /* tapping the folded quiet helpers opens them: the view moves to them on that explicit tap, zoomed until each one stands on its own */
+    if(t0.startsWith('cluster:')){const w=CLPOS.get(t0.slice(8));if(w){tap1=null;lastTap=null;tapLbl=null;animTo({z:2.5,x:w[0]*.85,y:w[1]*.85},450);return}}}
+  if(lastTap&&now-lastTap.t<2500&&Math.hypot(lastTap.x-sx,lastTap.y-sy)<16&&lastTap.list.length>1){const i=(lastTap.i+1)%lastTap.list.length;lastTap={...lastTap,i,t:now};tapLbl=lastTap.list[i];wake();return}
+  lastTap={x:sx,y:sy,t:now,i:0,list:list.map(c=>c.tgt)};tapLbl=list[0].tgt;wake()}
+const ptrs=new Map();let g=null;
+const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+cv.addEventListener('pointerdown',e=>{if(app.classList.contains('hdr-open'))hdrOpen(false);try{cv.setPointerCapture(e.pointerId)}catch(_){}ptrs.set(e.pointerId,[e.clientX,e.clientY]);tip.hidden=true;camA=null;vel=null;closeLp();
+  if(ptrs.size===1){g={type:'tap',x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,shift:e.shiftKey,hist:[[performance.now(),e.clientX,e.clientY]],pv:viewOf([cam.x,cam.y])}}
+  else if(ptrs.size===2){const[a,b]=[...ptrs.values()],m=mid(a,b);g={type:'two',m0:m,m,d0:Math.hypot(a[0]-b[0],a[1]-b[1])||1,d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,a0:Math.atan2(b[1]-a[1],b[0]-a[0]),z0:cam.z,yaw0:yaw,tilt0:tilt,anchor:toWorld(m),mode:null,rot:false};dragging=true;wake()}});
+cv.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId)){if(e.pointerType==='mouse')hoverAt(e.clientX,e.clientY);return}
+  ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(!g)return;wake();
+  if(g.type==='two'){if(ptrs.size<2)return;const[a,b]=[...ptrs.values()],m=mid(a,b),d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,ang=Math.atan2(b[1]-a[1],b[0]-a[0]);g.m=m;g.d=d;
+    let dA=wrapA(ang-g.a0);(g.mv=g.mv||new Set()).add(e.pointerId);
+    // classify once both fingers moved: parallel and vertical is a tilt; anything else zooms, pans and (past 8°) twists
+    if(!g.mode&&g.mv.size>=2){g.mv.clear();const dy=m[1]-g.m0[1],spread=Math.abs(d-g.d0)/g.d0,horiz=Math.abs(Math.cos(g.a0))>.6;
+      if(Math.abs(dy)>14&&spread<.08&&Math.abs(dA)<.12&&horiz&&Math.abs(m[0]-g.m0[0])<Math.abs(dy)*.6)g.mode='tilt';else if(spread>.05||Math.abs(dA)>.12||Math.hypot(m[0]-g.m0[0],dy)>14)g.mode='pinch';
+      if(g.mode==='pinch'){g.a0=ang;dA=0}}
+    if(g.mode==='tilt'){tilt=clamp(g.tilt0-(m[1]-g.m0[1])/200);sync3d()}
+    else if(g.mode==='pinch'){if(!g.rot&&Math.abs(dA)>.14){g.rot=true;g.a0=ang;g.yaw0=yaw;dA=0}if(g.rot)yaw=g.yaw0+dA;zoomAbout(rubZ(g.z0*d/g.d0),m,g.anchor)}
+    return}
+  const now=performance.now();g.hist.push([now,e.clientX,e.clientY]);while(g.hist.length>2&&now-g.hist[0][0]>100)g.hist.shift();
+  if(g.type==='tap'&&Math.hypot(e.clientX-g.x0,e.clientY-g.y0)>8){g.type=g.shift?'tilt1':'pan';dragging=true}
+  if(g.type==='pan'){g.pv=[g.pv[0]-(e.clientX-g.x)/K(),g.pv[1]-(e.clientY-g.y)/K()];setPanView(g.pv,true)}
+  else if(g.type==='tilt1'){tilt=clamp(tilt-(e.clientY-g.y)/220);if(tilt>.05)yaw+=(e.clientX-g.x)/180;sync3d()}
+  g.x=e.clientX;g.y=e.clientY});
+function ptrEnd(e){const had=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);if(!g||!had)return;const now=performance.now();wake();
+  if(g.type==='tap'){if(e.type==='pointerup')onTap(g.x0,g.y0,now);g=null;dragging=false;return}
+  if(g.type==='pan'){const h=g.hist,a=h[0],b=h[h.length-1],dt=Math.max(1,b[0]-a[0])/1000,v=[(b[1]-a[1])/dt,(b[2]-a[2])/dt];
+    g=null;dragging=false;if(!RM&&now-b[0]<80&&Math.hypot(v[0],v[1])>120)vel=v;else settle();return}
+  if(g.type==='two'){if(ptrs.size===1){const r=[...ptrs.values()][0];g={type:'pan',x0:r[0],y0:r[1],x:r[0],y:r[1],hist:[[now,r[0],r[1]]],pv:viewOf([cam.x,cam.y])};return}
+    g=null;dragging=false;settle();return}
+  g=null;dragging=false}
+cv.addEventListener('pointerup',ptrEnd);cv.addEventListener('pointercancel',ptrEnd);
+cv.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')tip.hidden=true});
+let wheelT=null;
+cv.addEventListener('wheel',e=>{e.preventDefault();camA=null;vel=null;const s=[e.clientX,e.clientY],A=toWorld(s),fz=Math.exp(-e.deltaY*(e.ctrlKey?.01:.002));zoomAbout(rubZ(cam.z*fz),s,A);clearTimeout(wheelT);wheelT=setTimeout(settle,180);wake()},{passive:false});
+cv.addEventListener('dblclick',e=>e.preventDefault());cv.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('gesturechange',e=>e.preventDefault());
+function hoverAt(sx,sy){const c=cands(sx,sy)[0];cv.style.cursor=c?'pointer':'grab';const h=c&&POS.get(c.tgt);if(h&&tapLbl!==c.tgt){tip.textContent=h.text;tip.style.left=f1(sx)+'px';tip.style.top=f1(sy)+'px';tip.hidden=false}else tip.hidden=true}
+addEventListener('keydown',e=>{if(e.key!=='Escape'||/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||''))return;if(!$('lp').hidden){closeLp();return}if(tapLbl){tapLbl=null;wake()}else if(S&&S.trail&&S.trail.length>1)exitChild();else animTo({z:1,x:0,y:0})});
+function sync3d(){$('v2d').setAttribute('aria-pressed',String(tilt<.5));$('v3d').setAttribute('aria-pressed',String(tilt>=.5));layout()}
+function tiltTo(t,y){if(RM){tilt=t;yaw=y;sync3d();wake();return}tiltA={t0:performance.now(),from:[tilt,yaw],to:[t,y]};wake()}
+$('v2d').addEventListener('click',()=>tiltTo(0,0));$('v3d').addEventListener('click',()=>tiltTo(1,-.35));
+
+// ---------- the event log: a drawer on desktop, a sheet with detents on phones; text only ----------
+const ET={call:'Tool call',result:'Result',error:'Error',denied:'Denied',you:'Your answer',spawn:'Helper started',report:'Reported back',msg:'Message',state:'State',sched:'Wake-up',trigger:'Trigger',mode:'Mode',retry:'Retry',compact:'Compaction',hook:'Hook',pr:'Pull request',publish:'Published','edit-outside':'Edited outside',queued:'Queued'};
+let LOG=[],filt=new Set(Object.keys(ET)),agentF='all',logDirty=false;
+const rows=$('rows');
+const slug=id=>agentName(id).toLowerCase().split(' · ')[0].replace(/\s+/g,'-');
+function markLog(){if(!logDirty){logDirty=true;requestAnimationFrame(renderLog)}}
+function renderLog(){logDirty=false;LOG=S?(S.events||[]):[];
+  const cnt={};for(const e of LOG)if(agentF==='all'||e.agent===agentF)cnt[e.type]=(cnt[e.type]||0)+1;
+  const types=Object.keys(ET).filter(k=>cnt[k]||!filt.has(k));
+  $('chips').innerHTML=types.map(k=>`<button data-t="${k}" class="c-${k}" title="${esc(ET[k])}" aria-pressed="${filt.has(k)}">${k}<span>${cnt[k]||0}</span></button>`).join('');
+  const seen=[...new Set(LOG.map(e=>e.agent))];if(agentF!=='all'&&!seen.includes(agentF))seen.push(agentF);
+  $('agF').innerHTML=`<option value="all">all agents</option>`+seen.map(a=>`<option value="${esc(a)}"${a===agentF?' selected':''}>${esc(slug(a))}</option>`).join('');
+  $('pill').hidden=agentF==='all';$('pill').innerHTML=agentF==='all'?'':`${esc(slug(agentF))} <span aria-hidden="true">×</span>`;
+  const atB=rows.scrollHeight-rows.scrollTop-rows.clientHeight<40;let prev=null;
+  const list=LOG.map((e,i)=>[e,i]).filter(([e])=>filt.has(e.type)&&(agentF==='all'||e.agent===agentF));
+  rows.innerHTML=(list.length?list.map(([e,i])=>{const gap=prev!=null&&e.ts-prev>2500;prev=e.ts;const tg=tgtOfEv(e);
+    return`<li class="ln${gap?' gap':''}" data-i="${i}" data-t="${esc(tg)}"><span class="tm">${new Date(e.ts).toLocaleTimeString([],{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'})}</span><span class="ty c-${esc(e.type)}">${esc(e.type)}</span><button class="ag" data-a="${esc(e.agent)}" title="${esc(agentName(e.agent))}">${esc(slug(e.agent))}</button><span class="tx">${esc(e.text)}${e.dim?`<span class="dm"> ${esc(e.dim)}</span>`:''}</span></li>`}).join(''):'<li class="empty"># waiting for events</li>')+'<li class="cur" aria-hidden="true">_</li>';
+  if(atB)rows.scrollTop=rows.scrollHeight}
+// a row shows its target's cue; an off-screen target's edge marker pulses; a hidden layer shows just that target, briefly
+function rowTap(i){const e=LOG[i];if(!e)return;rows.querySelectorAll('li.hl').forEach(x=>x.classList.remove('hl'));const li=rows.querySelector(`li[data-i="${i}"]`);if(li)li.classList.add('hl');
+  if(isM&&sheet==='full')setSheet('half');
+  const tg=tgtOfEv(e),h=POS.get(tg),lyr=layerOf(tg);
+  REV={tgt:tg,until:performance.now()+5000};// only raises a hidden or faded target, never hides anything
+  SC.man={tgt:tg,reason:e.text+(e.dim?' · '+e.dim:''),cls:e.type==='error'?'err':'',prio:0,real:performance.now(),ping:!(h&&onScreen([h.x,h.y]))};tapLbl=null;wake()}
+rows.addEventListener('mouseover',e=>{const li=e.target.closest('li[data-t]');const t=li?li.dataset.t:null;if(t!==rowTgt){rowTgt=t;wake()}});
+rows.addEventListener('mouseleave',()=>{rowTgt=null;wake()});
+rows.addEventListener('click',e=>{const b=e.target.closest('.ag');if(b){agentF=b.dataset.a;renderLog();return}const li=e.target.closest('li[data-i]');if(li)rowTap(+li.dataset.i)});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t;filt.has(t)?filt.delete(t):filt.add(t);renderLog()});
+$('agF').onchange=e=>{agentF=e.target.value;renderLog()};
+$('pill').onclick=()=>{agentF='all';renderLog()};
+$('fBtn').onclick=()=>{const fb=$('fbox');fb.hidden=!fb.hidden;$('fBtn').setAttribute('aria-pressed',String(!fb.hidden))};
+function setSheet(s){sheet=s;sheetLive=null;app.classList.toggle('log',s!=='closed');$('termBtn').setAttribute('aria-pressed',String(s!=='closed'));requestAnimationFrame(layout);if(s!=='closed')rows.scrollTop=rows.scrollHeight}
+function setLog(o){if(isM){setSheet(o?'half':'closed');return}logOpen=o;app.classList.toggle('log',o);$('termBtn').setAttribute('aria-pressed',String(o));if(o)rows.scrollTop=rows.scrollHeight;setTimeout(layout,RM?0:20);setTimeout(layout,320)}
+$('termBtn').addEventListener('click',()=>isM?setSheet(sheet==='closed'?'half':'closed'):setLog(!logOpen));
+$('tClose').addEventListener('click',()=>isM?setSheet('closed'):setLog(false));
+{const hd=$('handle');let y0=null,h0=0,moved=0,last=0;
+  const det=()=>[26,Math.round(innerHeight*.5),Math.round(innerHeight*.88)];
+  const live=h=>{if(isM){sheetLive=clamp(h,26,innerHeight*.88);app.style.setProperty('--sh',sheetLive+'px')}else app.style.setProperty('--dh',clamp(h,140,innerHeight*.7)+'px');layout()};
+  hd.addEventListener('pointerdown',e=>{y0=e.clientY;last=e.clientY;moved=0;h0=isM?sheetPx():$('drawer').getBoundingClientRect().height-safe().b;try{hd.setPointerCapture(e.pointerId)}catch(_){}app.classList.add('drag')});
+  hd.addEventListener('pointermove',e=>{if(y0==null)return;moved=Math.max(moved,Math.abs(e.clientY-y0));last=e.clientY;if(moved>4)live(h0+(y0-e.clientY))});
+  const done=()=>{if(y0==null)return;app.classList.remove('drag');const dy=last-y0;y0=null;
+    if(isM){const ds=det();let n;
+      if(moved<=4)n=sheet==='closed'?1:0;else if(dy<-40){const up=ds.findIndex(v=>v>h0+10);n=up===-1?2:up}else if(dy>40){const lower=ds.filter(v=>v<h0-10);n=lower.length?ds.indexOf(lower[lower.length-1]):0}else{const h=sheetPx();n=ds.reduce((b,v,i)=>Math.abs(v-h)<Math.abs(ds[b]-h)?i:b,0)}
+      setSheet(['closed','half','full'][n])}
+    else if(moved>4&&$('drawer').getBoundingClientRect().height<150)setLog(false)};
+  hd.addEventListener('pointerup',done);hd.addEventListener('pointercancel',done);
+  hd.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();if(isM){const order=['closed','half','full'],i=order.indexOf(sheet)+(e.key==='ArrowUp'?1:-1);setSheet(order[clamp(i,0,2)])}else live($('drawer').getBoundingClientRect().height+(e.key==='ArrowUp'?24:-24))}})}
+
+// ---------- layers panel ----------
+const SMP={
+ calls:'<path d="M6 17A11 11 0 0 1 20 6"/><circle cx="20" cy="6" r="1.8" fill="currentColor" stroke="none"/>',
+ helpers:'<circle cx="7" cy="15" r="3"/><circle cx="24" cy="8" r="4"/><path d="M10 13.5l10-4" stroke-dasharray="2 2"/>',
+ detail:'<circle cx="16" cy="11" r="8"/><circle cx="16" cy="11" r="6.4" opacity=".6"/><path d="M16 1.5A9.5 9.5 0 0 1 25.4 12"/>',
+ health:'<circle cx="16" cy="10" r="6"/><path d="M16 1.5A8.5 8.5 0 0 1 23 15"/><path d="M13 19h6"/>',
+ think:'<circle cx="16" cy="11" r="1.4" fill="currentColor" stroke="none"/><path d="M16 6A5 5 0 0 1 21 11"/><path d="M7 5A12 12 0 0 1 25 5" opacity=".7"/>',
+ plan:'<circle cx="16" cy="11" r="8.5"/><circle cx="16" cy="11" r="5.5" stroke-dasharray="2.5 2.5"/><circle cx="16" cy="11" r="2.6" stroke-dasharray=".5 2"/>',
+ outputs:'<path d="M8 19L16 7"/><circle cx="16" cy="6" r="2" fill="currentColor" stroke="none"/><path d="M22 14l4 4M26 14l-4 4" stroke="#e0604f"/>',
+ time:'<ellipse cx="16" cy="11" rx="13" ry="6" stroke-dasharray="3 2"/><path d="M27 4l2 4h-4z" fill="currentColor" stroke="none"/>',
+ rim:'<path d="M4 16A14 14 0 0 1 28 16"/><path d="M9 8l1 2M16 5v2.5M23 8l-1 2"/><circle cx="16" cy="4.5" r="1.5" fill="currentColor" stroke="none"/>',
+ cues:'<circle cx="16" cy="11" r="3"/><circle cx="16" cy="11" r="7.5" opacity=".45"/>'};
+function renderLp(){$('lpList').innerHTML=LAYERS.map(([k,n])=>`<li><button role="switch" data-k="${k}" aria-checked="${!OFF.has(k)}"><svg class="smp" viewBox="0 0 32 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">${SMP[k]}</svg><span>${esc(n)}</span><span class="sw" aria-hidden="true"></span></button></li>`).join('')}
+function placeLp(){const lp=$('lp');if(lp.hidden||isM){lp.style.left='';lp.style.top='';lp.style.bottom='';return}const b=$('layBtn').getBoundingClientRect(),w=lp.offsetWidth||300,h=lp.offsetHeight||400;
+  lp.style.left=clamp(b.left+b.width/2-w/2,8,innerWidth-w-8)+'px';lp.style.top=Math.max(8,b.top-h-10)+'px';lp.style.bottom='auto'}
+function openLp(){renderLp();$('lp').hidden=false;$('layBtn').setAttribute('aria-expanded','true');placeLp();const f=$('lpList').querySelector('button');if(f)f.focus({preventScroll:true})}
+function closeLp(){if($('lp').hidden)return;$('lp').hidden=true;$('layBtn').setAttribute('aria-expanded','false')}
+$('layBtn').addEventListener('click',e=>{e.stopPropagation();$('lp').hidden?openLp():closeLp()});
+$('lpList').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;OFF.has(k)?OFF.delete(k):OFF.add(k);b.setAttribute('aria-checked',String(!OFF.has(k)));
+  try{localStorage.setItem('ollo.layers.off',JSON.stringify([...OFF]))}catch(_){}
+  history.replaceState(history.state,'',urlFor(root));if(tapLbl&&POS.get(tapLbl)&&POS.get(tapLbl).layer===k)tapLbl=null;wake()});
+document.addEventListener('pointerdown',e=>{if(!$('lp').hidden&&!e.target.closest('#lp')&&!e.target.closest('#layBtn'))closeLp()});
+
+// ---------- start: fit, everything closed unless the URL asks ----------
+layout();
+if(isM){sheet=logOpen?'half':'closed';app.classList.toggle('log',sheet!=='closed');$('termBtn').setAttribute('aria-pressed',String(sheet!=='closed'))}
+else{app.classList.toggle('log',logOpen);$('termBtn').setAttribute('aria-pressed',String(logOpen))}
+layout();renderLog();
+if(Q.has('log')||Q.has('layers'))history.replaceState(history.state,'',urlFor(root));
+addEventListener('resize',()=>{layout();settle()});
+requestAnimationFrame(()=>requestAnimationFrame(()=>app.classList.remove('init')));
+poll();wake();
+// test hooks for automated checks only, inert unless ?test=1
+if(TEST)window.__ollo={state:()=>({z:+cam.z.toFixed(2),x:+cam.x.toFixed(3),y:+cam.y.toFixed(3),tilt:+tilt.toFixed(2),root,tap:tapLbl,labels:[...LB.values()].map(d=>d.textContent),markers:[...MK.keys()],off:[...OFF],sheet,logOpen,anim:ANIM}),
+  at:t=>{const h=POS.get(t);return h?[Math.round(h.x),Math.round(h.y)]:null},targets:()=>[...POS.keys()],
+  cam:(z,x,y)=>{cam={z,x,y};wake()},tap:(x,y)=>{onTap(x,y,performance.now()+1e4);wake()},row:i=>rowTap(i),tilt:t=>tiltTo(t,t?-.35:0)};
+})();
+</script>
+</body>
+</html>
