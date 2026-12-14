@@ -39,6 +39,8 @@ Claude starts the server in the background, gives you two links (`http://localho
 | A connector's icon | That tool is in use now, or you tapped it |
 | Small orb with a letter | A call-sign agent, standing beside the tool it uses. Hoops show its model: one for Haiku up to four for Fable |
 | Small orb with a dot | Any other session or subagent; one beside another agent was started by it |
+| Wire cage with a letter | That agent is inside the tool, using it. Its outline unwinds into the cage on the way in and winds back up on the way out |
+| Small bead on the left, near the core | An agent on standby: quiet for two minutes or more; dashed once it has been away |
 | Dim or dashed agent | Idle, or away for longer |
 | Blue | Waiting on you: an open question, a plan to approve, or an unanswered wrap-up question |
 | Red with an X | That call or agent failed |

@@ -187,9 +187,8 @@ if(RMq.addEventListener)RMq.addEventListener('change',e=>{RM=e.matches;wake()});
 const Q=new URLSearchParams(location.search);
 const TEST=Q.get('test')==='1';
 /* two rings of connectors: the inner one is this Mac, the outer one the world, so distance from the core is how far the work reaches */
-const RIN=.72,ROUT=1.15,FX={mac:{make:.46,look:.57,shared:.61,speak:.61},world:{make:.91,look:.97,shared:1.03,speak:1.25}},rimR=p=>p.ring==='mac'?RIN:ROUT;
-const PLAIN=.07;
-const RT=1.4,TT=62*D,LOGD=Math.log10(1+86400);
+const RIN=.72,ROUT=1.15,RS=.49,FX={mac:{make:.575,look:.61,shared:.645,speak:.645},world:{make:.91,look:.97,shared:1.03,speak:1.25}},rimR=p=>p.ring==='mac'?RIN:ROUT;
+const RT=1.4,TT=0,LOGD=Math.log10(1+86400);
 const phiOf=s=>Math.sign(s)*Math.PI*Math.log10(1+Math.min(86400,Math.abs(s)))/LOGD;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),lerp=(a,b,u)=>a+(b-a)*u,ease=u=>1-(1-clamp(u))**3;
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -309,9 +308,8 @@ function rimOf(p,now,i){const n=performance.now();let g=RIM.get(p.id);
   const tb=(n-g.t0)/1000,grow=RM?1:ease(tb/.5),hold=Math.max(1.6,2.7-(g.t0-BOOT0)/1000),intro=tb<0?0:tb<hold?1:clamp(1-(tb-hold)/.9);
   if(tb<hold+1)ANIM=true;
   const busy=portInUse(p,now);if(busy&&!g.was)g.on=n;g.was=busy;
-  g.a+=((busy?1:0)-g.a)*(busy?.25:.045);if(Math.abs((busy?1:0)-g.a)>.01)ANIM=true;
-  let icon=Math.max(intro*(!RM&&tb<.65?(flick(i,tb)<tb/.65?.95:.08):.8),g.a);const ft=(n-g.on)/1000;
-  if(!RM&&busy&&ft<.35&&intro<.5){icon*=flick(i+3,ft)<ft/.35?1:.15;ANIM=true}
+  g.a+=((busy?1:0)-g.a)*(busy?.12:.03);if(Math.abs((busy?1:0)-g.a)>.01)ANIM=true;
+  let icon=Math.max(intro*(!RM&&tb<.65?(flick(i,tb)<tb/.65?.95:.08):.8),g.a);
   return{grow,intro,use:g.a,icon}}
 
 // ---------- hits: everything drawn registers where it is; hidden layers do not take taps ----------
@@ -332,12 +330,12 @@ function callGeom(c,now){const p=PORTS.get(c.port);if(!p)return null;const n=not
   const len=c.st==='denied'?2*D:Math.max(1.2*D,Math.min(slotEnd-a0,(2+5*Math.log10(1+dur))*D));
   return{p,a0,len,r:((f=>f[c.fx]||f.look)(FX[p.ring==='mac'?'mac':'world']))+(CALLDR.get(c.id)||0)}}
 // the past is down: in 3D a finished call sinks slowly from its place under its connector and fades over 90 seconds, so depth is how long ago it ended. Flat, it fades in 8.
-function callAlpha(c,now){if(c.t1==null)return{al:1,gl:1,z:0};const age=(now-c.t1)/1000,a2=Math.max(0,1-age/8),a3=Math.max(0,1-age/90);
+function callAlpha(c,now){if(c.t1==null)return{al:1,gl:1,z:0};const age=(now-c.t1)/1000,a2=Math.max(0,1-age/8),a3=.8*Math.max(0,1-age/90)**1.7;
   return{al:a2+(a3-a2)*Math.min(1,tilt*1.4),gl:Math.max(0,1-age/5),z:-Math.min(1.4,age*.035)}}
 function callText(c){const arrow=c.st==='live'?'→':c.st==='err'?'✕':c.st==='denied'?'⊣':'←';
   return`${arrow} ${portName(c.port)} · ${c.tool}${c.label&&c.label!==c.tool?' · '+c.label:''}${c.diff?` · +${c.diff.add} −${c.diff.rem}`:''}${c.exit!=null?` · exit code ${c.exit}`:''}${c.denyKind?` · denied (${c.denyKind})`:''}${c.skill?` · skill ${c.skill}`:''}`}
 function drawCall(c,now,lv){
-  const g=callGeom(c,now);if(!g)return;const{al:al0,gl:gl0,z}=callAlpha(c,now);const tgt='call:'+c.id;let L=lv*al0;
+  const g=callGeom(c,now);if(!g)return;const{al:al0,gl:gl0,z}=callAlpha(c,now);const tgt='call:'+c.id;let L=lv*al0;if(c.t1==null&&c.agent!=='core'){const d=AG.get(c.agent);if(d&&d.inP===c.port)L*=1-(d.pp||0)}/* whoever is inside the connector is the sign that it runs; the finished piece drops out of it */
   const tip=g.a0+g.len,rgb=c.st==='err'?RED:tint,r=g.r,tp=P(Math.cos(tip)*r,Math.sin(tip)*r,z);
   hit(tp,4,tgt,callText(c),'calls',L>.15,c.st==='err'?'err':'');
   L=Math.max(L,revA(tgt));// a log row asked for this call: show it briefly even when it has faded
@@ -350,7 +348,7 @@ function drawCall(c,now,lv){
     poly([...bO,...[...tO].reverse()],rgb,.16*L*tilt,true);poly([...bI,...[...tI].reverse()],rgb,.07*L*tilt,true);// walls
     poly([...tO,...[...tI].reverse()],rgb,.3*L*tilt,true);// top face
     for(const e of[0,tO.length-1])poly([bO[e],tO[e],tI[e],bI[e]],rgb,.22*L*tilt,true);// cut ends
-    sp(tO,rgb,L,1,null,c.st==='live'?.6:gl*.5);sp(tI,rgb,L*.6,.8,null,0);sp(bO,rgb,L*.45,.8,null,0)}
+    sp(tO,rgb,L,1,null,c.st==='live'?.35:gl*.25);sp(tI,rgb,L*.6,.8,null,0);sp(bO,rgb,L*.45,.8,null,0)}
   if(tilt<.98)for(const q of rs)sp(warc(0,0,q,g.a0,g.len,z),rgb,L*(1-tilt),w,null,c.st==='live'?1:gl);
   if(c.fx==='speak')for(let a=g.a0+1.5*D;a<=tip;a+=3*D)wrad(a,r+.024,r+.06,rgb,L*.9,1,gl,z);
   if(c.skill)sp(warc(0,0,r-(rs.length>1?.036:.024),g.a0,g.len,z),tint,L*.85,1.3,[.5,3.2],0);
@@ -360,7 +358,7 @@ function drawCall(c,now,lv){
   if(c.diff){const Lg=n=>.011*Math.log2(1+n),ca=Math.cos(tip),sa=Math.sin(tip);
     if(c.diff.add)line(P(ca*(r+.014),sa*(r+.014),z),P(ca*(r+.014+Lg(c.diff.add)),sa*(r+.014+Lg(c.diff.add)),z),tint,L,3,null,.4);
     if(c.diff.rem)line(P(ca*(r-.014),sa*(r-.014),z),P(ca*(r-.014-Lg(c.diff.rem)),sa*(r-.014-Lg(c.diff.rem)),z),tint,L*.5,3,null,.2)}
-  if(c.st==='live'){const ap=c.agent==='core'?P(Math.cos(tip)*.16,Math.sin(tip)*.16):(()=>{const d=AG.get(c.agent);return d&&d.pos?P(Math.cos(g.a0)*rimR(g.p),Math.sin(g.a0)*rimR(g.p),.04*tilt):null})();if(ap&&lay('helpers')>.05||c.agent==='core')line(ap,tp,c.st==='err'?RED:MUTE,.3*L,.7,[2,3],0)}// a muted stitched thread from whoever is calling to the call
+  if(c.st==='live'){const ap=c.agent==='core'?P(Math.cos(tip)*.16,Math.sin(tip)*.16):(()=>{const d=AG.get(c.agent);return d&&d.pos?P(Math.cos(g.a0)*rimR(g.p),Math.sin(g.a0)*rimR(g.p),.04*tilt):null})();if(ap&&lay('helpers')>.05||c.agent==='core')line(ap,tp,c.st==='err'?RED:MUTE,.34*L,.8,[2,3],0)}// a muted stitched thread from whoever is calling to the call
 }
 
 // ---------- agents: layout by rule 1 (angle = port of its latest call; distance = time since it reported) ----------
@@ -370,11 +368,7 @@ const HR=1.62,HRI=.98,INMAX=5,WAIT_R=.52,MOVE_MS=5000;// MOVE_MS: a quick look a
 let HW=9;// HW: half the screen's width in orb units at fit
 function agentTargets(now){
   const list=[...AG.values()].filter(d=>d.a).sort((x,y)=>(x.a.born||0)-(y.a.born||0)||(x.id<y.id?-1:1));
-  // quiet helpers (idle or away, nothing asked, nothing failed) fold into one cluster once there are more than CLUSTER_MIN helpers; pinching in opens them
-  const top=list.filter(d=>(d.a.level||1)===1&&d.a.gone==null&&d.left==null);CL.clear();
-  if(top.length>CLUSTER_MIN)for(const d of top)if(isQuiet(d.a)&&d.a.lastPort){const c=CL.get(d.a.parent)||{ids:[],ports:new Map(),idle:0,away:0,last:0};c.ids.push(d.id);const pa=(d.a.lastPort&&PORTS.get(d.a.lastPort)||{angle:0}).angle;c.ports.set(pa,(c.ports.get(pa)||0)+1);c[d.a.state]++;c.last=Math.max(c.last,d.a.lastReport||0);CL.set(d.a.parent,c)}
-  let nw=0,nin=0;const wk=new Map();
-  for(const d of list)d.q=!!(CL.get(d.a.parent)&&CL.get(d.a.parent).ids.includes(d.id));
+  let nw=0,nin=0;const wk=new Map();places(list,now);
   for(const d of list){const a=d.a,lvl=a.level||1,off=a.gone!=null||d.left!=null,lp=a.lastPort&&PORTS.get(a.lastPort)?a.lastPort:null;d.tD3=null;d.tz=0;
     if(lvl>1){const pd=AG.get(a.parent),i=wk.get(a.parent)||0;wk.set(a.parent,i+1);d.tAng=d.tA3=((pd&&pd.ea)??Math.PI/2)+(i%2?-1:1)*Math.ceil(i/2)*56*D;d.tDist=off?0:.27;continue}// a moon stays just outside its parent
     if(lp&&lp!==d.home&&(!d.home||!PORTS.get(d.home)||now-(d.want===lp?d.wantAt:now)>MOVE_MS)){d.home=lp;d.homeAt=a.born&&!d.want?a.born:now;d.want=null}
@@ -382,10 +376,10 @@ function agentTargets(now){
     // no connector used yet: it waits beside the core, between the two inner reach rings, in the order they started, clockwise from the top
     if(!d.home||!PORTS.get(d.home)){d.tAng=d.tA3=(-90+32*nw++)*D;d.tDist=off?0:WAIT_R;d.tD3=.92;continue}/* tilted, it steps back so it does not stand on the sphere */
     const rest=isQuiet(a),sec=Math.max(0,(now-(a.lastReport||a.born||now))/1000);
-    d.ha=PORTS.get(d.home).angle*D;d.hz=a.ask?.3:rest?-.22:0;d.inr=PORTS.get(d.home).ring==='mac'&&!d.q&&(off||nin++<INMAX);d.hr=d.inr?HRI:rest?HR+.2+.15*clamp(Math.log10(1+sec)/Math.log10(901)):HR;d.tDist=off?0:d.hr}
-  bubbles(list.filter(d=>(d.a.level||1)===1&&!d.q&&d.home&&PORTS.get(d.home)&&d.tDist>.5));
-  for(const d of list)if(d.q&&d.home&&PORTS.get(d.home))d.tAng=d.tA3=d.ha;
-  const seen=[...AG.values()].filter(d=>d.a&&d.c3&&(d.a.level||1)===1&&!d.q);
+    d.ha=PORTS.get(d.home).angle*D;d.hz=a.ask?.3:0;d.inr=PORTS.get(d.home).ring==='mac'&&!rest&&(off||nin++<INMAX);/* standing by: it steps outside both rings, off the connectors */d.hr=d.inr?HRI:rest?HR+.06*clamp(Math.log10(1+sec)/Math.log10(901)):HR;d.tDist=off?0:d.hr}
+  bubbles(list.filter(d=>(d.a.level||1)===1&&!d.stale&&d.home&&PORTS.get(d.home)&&d.tDist>.5));
+  for(const d of list)if(d.stale&&d.ha!=null){d.tAng=d.tA3=d.sa??d.ha;d.tz=0}/* where it would stand if it woke */
+  const seen=[...AG.values()].filter(d=>d.a&&d.c3&&(d.a.level||1)===1&&!d.stale);
   // a moon takes the clearest side of its parent, and keeps it until another is clearly better
   for(const d of list){const pd=(d.a.level||1)>1&&AG.get(d.a.parent);if(!pd||!pd.c3||!d.tDist)continue;let best=-9,pick=null;
     const free=a=>{const X=.27*Math.cos(a+yaw),Y=.27*Math.sin(a+yaw)*Math.cos(tilt*1.05),c=[pd.c3[0]+X,pd.c3[1]+Y];return[Math.min(.2,Math.hypot(X,Y)+.04,...seen.filter(o=>o!==pd&&o!==d).map(o=>Math.hypot(o.c3[0]-c[0],o.c3[1]-c[1])))-(Math.abs(c[0])>HW-.1?.2:0),c]};
@@ -394,6 +388,9 @@ function agentTargets(now){
 function bubbles(L){const cp=Math.cos(tilt*1.05),sn=Math.sin(tilt*1.05),NEED=(a,b)=>a.inr&&b.inr?.24:.3,IC=[];
   const lit=new Set(L.filter(d=>d.inr).map(d=>d.home));if(lit.size)for(const p of PORTS.values())if(p.ring==='mac'&&p.lastAt&&S.now-p.lastAt<60000)lit.add(p.id);
   for(const id of lit){const p=PORTS.get(id),a=p.angle*D+yaw,ne=Math.sin(a),R=RIN+.12+.04*Math.max(0,ne)*tilt;IC.push([R*Math.cos(a),R*ne*cp-.34*RIN*((1-ne)/2)**1.3*tilt*sn])}/* where the icons of the inner connectors stand: helpers leave them visible */
+  const OC=[],FALL=[];for(const p of PORTS.values()){const a=p.angle*D+yaw,ne=Math.sin(a),pr=rimR(p);
+    if(p.ring!=='mac'&&p.lastAt&&S.now-p.lastAt<60000){const R=pr+.12+.04*Math.max(0,ne)*tilt;OC.push([R*Math.cos(a),R*ne*cp-.34*pr*((1-ne)/2)**1.3*tilt*sn])}
+    if(tilt>.5&&p.lastAt&&S.now-p.lastAt<90000)FALL.push([pr*Math.cos(a),pr*ne*cp])}/* in 3D finished calls sink straight down from their connector: helpers outside stand beside that line, not on it */
   for(const d of L){if(d.sa==null||d.was!==d.inr){d.was=d.inr;d.sa=d.ha+(((d.seed||0)*7.3)%1-.5)*.3;d.sz=0;d.sr=d.hr;d.fresh=1}}
   const n=L.length,pull=.012/Math.max(1,n/3.5),see=d=>[clamp(d.sr*Math.cos(d.sa+yaw),-(HW-.16),HW-.16),d.sr*Math.sin(d.sa+yaw)*cp-d.sz*sn];
   const it=RM||L.some(d=>d.fresh)?500:8;let mv=0;
@@ -403,16 +400,18 @@ function bubbles(L){const cp=Math.cos(tilt*1.05),sn=Math.sin(tilt*1.05),NEED=(a,
     /* "now" on the time ring keeps its place: they part around it */
     for(let i=0;i<n;i++)for(const R of[1.36,1.5]){const dx=C[i][0]-R*Math.cos(yaw),dy=C[i][1]-R*Math.sin(yaw)*cp,q=Math.hypot(dx,dy)||.01;if(q<.2){const f=(.2-q)/q;F[i][0]+=dx*f;F[i][1]+=(dy||.01)*f}}
     for(let i=0;i<n;i++)if(L[i].inr)for(const c of IC){const dx=C[i][0]-c[0],dy=C[i][1]-c[1],q=Math.hypot(dx,dy)||.01;if(q<.19){const f=1.6*(.19-q)/q;F[i][0]+=(dx||.01)*f;F[i][1]+=dy*f}}
+    for(let i=0;i<n;i++)if(!L[i].inr){for(const c of OC){const dx=C[i][0]-c[0],dy=C[i][1]-c[1],q=Math.hypot(dx,dy)||.01;if(q<.24){const f=1.6*(.24-q)/q;F[i][0]+=(dx||.01)*f;F[i][1]+=dy*f}}
+      if(isQuiet(L[i].a))for(const c of FALL){const dx=C[i][0]-c[0];if(C[i][1]>c[1]+.1&&Math.abs(dx)<.3)F[i][0]+=(dx<0?-1:1)*(.3-Math.abs(dx))*2}}
     mv=0;L.forEach((d,i)=>{const a=d.sa+yaw,tx=-Math.sin(a)*d.sr,ty=Math.cos(a)*d.sr*cp,tl=tx*tx+ty*ty||1,[fx,fy]=F[i];
       let da=(fx*tx+fy*ty)/tl*.6+wrapA(d.ha-d.sa)*pull,dz=-fy*sn*.1+(d.hz-d.sz)*.05,dr=(fx*Math.cos(a)+fy*Math.sin(a)*cp)*.12+(d.hr-d.sr)*.05;
-      d.sa+=da;d.sz=d.inr?d.sz+(d.hz-d.sz)*.05:clamp(d.sz+dz,d.hz-.16,d.hz+.03);d.sr=d.inr?clamp(d.sr+dr,HRI,HRI+.04):clamp(d.sr+dr,HR,HR+.34);mv=Math.max(mv,Math.abs(da),Math.abs(dz),Math.abs(dr))})}
+      d.sa+=da;d.sz=d.inr?d.sz+(d.hz-d.sz)*.05:clamp(d.sz+dz,d.hz-.16,d.hz+.03);d.sr=d.inr?clamp(d.sr+dr,HRI,HRI+.04):clamp(d.sr+dr,HR,HR+.2);mv=Math.max(mv,Math.abs(da),Math.abs(dz),Math.abs(dr))})}
   if(mv>.0012&&!RM)ANIM=true;
   for(const d of L){d.fresh=0;d.sa=wrapA(d.sa);d.tAng=d.tA3=d.sa;d.tz=d.sz;d.tDist=d.sr;d.c3=see(d)}}
 // wireframe spin (3D, as in the plugin orb): the core turns as fast as it is busy; a helper's meridians turn only while it works
 function stepSpin(dt){stepCore(dt);if(RM)return;for(const d of AG.values())if(d.a&&d.a.state==='working'){d.spin=(d.spin||0)+dt*1.4;ANIM=true}}
 const meridian=(cx,cy,cz,r,phi,n)=>{const o=[];for(let i=0;i<=n;i++){const t=i*TAU/n;o.push(P(cx+Math.cos(t)*Math.cos(phi)*r,cy+Math.cos(t)*Math.sin(phi)*r,cz+Math.sin(t)*r))}return o};
 const latRing=(cx,cy,r,z,n)=>{const o=[];for(let i=0;i<=n;i++){const t=i*TAU/n;o.push(P(cx+Math.cos(t)*r,cy+Math.sin(t)*r,z))}return o};
-function stepAgents(dt,now){agentTargets(now);stepSpin(dt);
+function stepAgents(dt,now){agentTargets(now);stepSpin(dt);stepPlaces(dt);
   for(const[id,d]of AG){if(d.tAng==null)continue;
     if(d.ang==null||RM){d.ang=d.tAng;d.a3=d.tA3;d.dist=d.dist==null||RM?d.tDist:d.dist}
     const da=wrapA(d.tAng-d.ang),dd=d.tDist-d.dist;
@@ -421,8 +420,8 @@ function stepAgents(dt,now){agentTargets(now);stepSpin(dt);
     const leaving=d.left!=null||(d.a&&d.a.gone!=null);
     const ta=leaving&&d.dist<.08?0:1;if(RM)d.al=ta;else{d.al+=(ta-d.al)*(1-Math.exp(-dt*(ta?5:4)));if(Math.abs(ta-d.al)>.01)ANIM=true}
     if(d.a){const a=d.a,sec=Math.max(0,(now-(a.lastReport||a.born||now))/1000);
-      // height (3D): up = needs you, the plane = working now, down = the past (idle settles with time, away lowest)
-      const pd=(a.level||1)>1&&AG.get(a.parent),tz=pd?pd.z||0:d.tz||(d.q?-.35:0);
+      // height (3D): up = needs you; everyone else stands on the plane, standing by means outside both rings
+      const pd=(a.level||1)>1&&AG.get(a.parent),tz=pd?pd.z||0:d.tz||0;
       d.z=d.z==null||RM?tz:d.z+(tz-d.z)*(1-Math.exp(-dt*1.5));if(Math.abs(tz-d.z)>.002)ANIM=true}
     if(d.left!=null&&(d.al<.02||performance.now()-d.left>3000))AG.delete(id)}
   const memo=new Map(),side=new Set();const pos=id=>{if(id==='core'||!AG.has(id))return[0,0];if(memo.has(id))return memo.get(id);const d=AG.get(id),q=pos(d.a?d.a.parent:'core'),r=[q[0]+Math.cos(d.ea)*d.ed,q[1]+Math.sin(d.ea)*d.ed];
@@ -432,10 +431,54 @@ function stepAgents(dt,now){agentTargets(now);stepSpin(dt);
       if(d.a&&(d.a.level||1)>1){const dy=Math.sqrt(Math.max(0,d.dist*d.dist-(X2-qx)**2));let up=Y<qy;if(side.has(d.a.parent+up))up=!up;side.add(d.a.parent+up);Y=qy+(up?-dy:dy)}
       r[0]=X2*yc+Y*ys;r[1]=-X2*ys+Y*yc}
     memo.set(id,r);return r};
-  let R=1.95;for(const[id,d]of AG){d.pos=[...pos(id),(d.z||0)*tilt];if(d.a)R=Math.max(R,Math.hypot(d.pos[0],d.pos[1])+satR(d.a,true)+.1)}ORBR=R}
-const CLUSTER_MIN=6,CL=new Map(),CLPOS=new Map();
+  let R=1.95;for(const[id,d]of AG){d.pos=placed(d,[...pos(id),(d.z||0)*tilt]);if(d.a)R=Math.max(R,Math.hypot(d.pos[0],d.pos[1])+satR(d.a,true)+.1)}ORBR=R}
+// An agent is in one of three places. While it uses a connector it unspools into it and possesses it (and stays HOLD_MS after its last call there, so quick calls do not
+// make it bounce); between tools it stands beside that connector; after STALE_MS on standby it becomes an arc in the orchestrator's own ring, the first one out from the core.
+// Anyone who needs you or has failed stays outside, where you can see them.
+const HOLD_MS=12000,STALE_MS=120000,OCC=new Map();
+function places(list,now){const last=new Map();for(const c of S.calls)if(c.agent!=='core'){const k=c.agent+'|'+c.port,t=c.t1==null?Infinity:c.t1;if(!(last.get(k)>t))last.set(k,t)}
+  for(const d of list){const a=d.a,one=(a.level||1)===1&&a.gone==null&&d.left==null&&!a.ask&&a.state!=='failed';
+    d.stale=one&&isQuiet(a)&&now-(a.lastReport||a.born||now)>STALE_MS;
+    const p=one&&!isQuiet(a)&&d.home&&PORTS.get(d.home)?d.home:null;d.wantIn=p&&(last.get(a.id+'|'+p)||0)>now-HOLD_MS?p:null}
+  const st=list.filter(d=>d.stale),n=st.length,slot=Math.min(34,360/Math.max(1,n));st.forEach((d,i)=>{d.tSA=(196+(i-(n-1)/2)*slot)*D;if(d.sA==null||!d.sp)d.sA=d.tSA})}
+const ez=u=>u*u*(3-2*u),seg=(u,a,b)=>ez(clamp((u-a)/(b-a)));
+// Going in, an agent unspools: its outline unwinds into one line that runs to the connector and draws the cage, its letter riding along. Coming out, the line winds back
+// up beside the connector (d.sx), and only then does the agent travel (d.xu, 1 to 0), round the orb and never across it. It waits to go in until it has arrived.
+const IN_S=1.3,OUT_S=1.1,FAST_S=.6,TRIP_S=1.4,BESIDE=.36;
+const atDoor=(d,p)=>!(d.xu>.02)&&d.pos&&(Math.hypot(d.pos[0]-Math.cos(p.angle*D)*rimR(p),d.pos[1]-Math.sin(p.angle*D)*rimR(p))<.62||d.wait>1.2);
+function stepPlaces(dt){const by=new Map();
+  for(const d of AG.values()){if(!d.a)continue;d.pp=d.pp||0;d.sp=d.sp||0;
+    if(d.wantIn&&d.inP!==d.wantIn&&(d.pp<=0||RM)){d.inP=d.wantIn;if(RM)d.pp=1}
+    const pt=d.wantIn&&d.wantIn===d.inP&&PORTS.get(d.inP),go1=pt&&(d.pp>0||RM||d.isNew===undefined||atDoor(d,pt));d.wait=pt&&!go1?(d.wait||0)+dt:0;if(pt&&!go1)ANIM=true;const tp=go1?1:0,ts=d.stale?1:0,go=(v,t,s)=>RM||d.isNew===undefined||t===v?t:t>v?Math.min(1,v+dt/s):Math.max(0,v-dt/s);
+    const p0=d.pp,s0=d.sp;d.pp=go(d.pp,tp,tp?IN_S:d.a.ask||d.a.state==='failed'?FAST_S:OUT_S);if(!d.pp&&d.xu>0){d.xu=RM?0:Math.max(0,d.xu-dt/TRIP_S);ANIM=true};d.sp=go(d.sp,ts,1.1);d.isNew=0;if(p0!==d.pp||s0!==d.sp||d.pp!==tp||d.sp!==ts)ANIM=true;
+    if(d.sA!=null){const x=wrapA(d.tSA-d.sA);d.sA+=RM?x:x*(1-Math.exp(-dt*3));if(Math.abs(x)>.002&&d.sp)ANIM=true}
+    if(d.pp>0&&PORTS.get(d.inP)){if(!by.has(d.inP))by.set(d.inP,[]);by.get(d.inP).push(d)}}
+  OCC.clear();for(const[id,L]of by){const p=PORTS.get(id),n=L.length,full=Math.max(2*p.half-1,7*n);L.sort((x,y)=>(x.a.born||0)-(y.a.born||0)||(x.id<y.id?-1:1));OCC.set(id,Math.max(...L.map(d=>d.pp)));
+    L.forEach((d,i)=>{const ln=full/n*D,a=p.angle*D-full*D/2+ln*(i+.5);d.oL=ln-(n>1?2.6*D:0);d.oA=d.oA==null||d.oP!==id||RM?a:d.oA+(a-d.oA)*Math.min(1,dt*6);d.oP=id})}}
+function placed(d,q){let[x,y,z]=q;if(d.sp>0&&d.sA!=null){const e=ez(d.sp);x+=(Math.cos(d.sA)*RS-x)*e;y+=(Math.sin(d.sA)*RS-y)*e;z+=-z*e+.1*Math.sin(Math.PI*d.sp)*tilt}
+  const p=d.pp>0&&PORTS.get(d.inP),inn=p&&d.oA!=null;
+  if(d.xu>0&&d.sx&&!(inn&&d.hold)){const e=1-ez(d.xu),A0=Math.atan2(d.sx[1],d.sx[0]),R0=Math.hypot(d.sx[0],d.sx[1]);let dA=wrapA(Math.atan2(y,x)-A0);if(d.xA!=null)dA=d.xA+wrapA(dA-d.xA);d.xA=dA;const A=A0+dA*e,R=lerp(R0,Math.hypot(x,y),e);x=Math.cos(A)*R;y=Math.sin(A)*R;z=lerp(d.sx[2],z,e)}
+  if(!inn){d.hold=0;return[x,y,z]}
+  const pr=rimR(p);if(!d.hold){d.hold=1;d.sx=[x,y,z]}if(d.pp>=1){const R=pr+BESIDE;d.sx=[Math.cos(d.oA)*R,Math.sin(d.oA)*R,0]}d.xu=RM?0:1;d.xA=null;
+  const e=seg(d.pp,.1,.85);x=lerp(d.sx[0],Math.cos(d.oA)*pr,e);y=lerp(d.sx[1],Math.sin(d.oA)*pr,e);z=lerp(d.sx[2],(p.H||0)*.6,e);return[x,y,z]}
+// possessed: a fitted wire cage around the stretch of connector it is using, with straight edges and squared ends, its letter in the middle. The ribs travel slowly
+// along it while it works. Several agents in one connector share its length.
+function drawOccupied(d,lv){const p=PORTS.get(d.inP);if(!p||d.oA==null||!d.pos)return;const u=d.pp,al=lv*d.al,body=seg(u,.82,1),lt=al*seg(u,0,.12);if(al<.01)return;
+  const pr=rimR(p),H=p.H||0,L=d.oL,a0=d.oA-L/2,W=.052,lo=-.012*tilt,hi=H+.016*tilt,t=tint,CR=[[-W,lo],[W,lo],[W,hi],[-W,hi]];
+  const pt=(v,c)=>{const a=a0+L*v,R=pr+c[0];return P(Math.cos(a)*R,Math.sin(a)*R,c[1])},N=Math.max(6,Math.ceil(L/(2*D)));
+  if(body<1&&d.sx){const F=[];for(let i=0;i<24;i++)F.push(pt(i/24,[W,hi]));for(let i=0;i<6;i++)F.push(pt(1,[W-2*W*i/6,hi]));for(let i=24;i>0;i--)F.push(pt(i/24,[-W,hi]));for(let i=0;i<6;i++)F.push(pt(0,[-W+2*W*i/6,hi]));
+    const c0=P(...d.sx),r0=.09*PC.k;let b=0,bd=1e9;F.forEach((g,i)=>{const m=Math.hypot(g[0]-c0[0],g[1]-c0[1]);if(m<bd){bd=m;b=i}});
+    const an=Math.atan2(F[b][1]-c0[1],F[b][0]-c0[0]),G=[];for(let i=0;i<=40;i++){const g=an+i/40*TAU;G.push([c0[0]+Math.cos(g)*r0,c0[1]+Math.sin(g)*r0])}G.push(...F.slice(b),...F.slice(0,b),F[b]);
+    const Q0=[0];for(let i=1;i<G.length;i++)Q0.push(Q0[i-1]+Math.hypot(G[i][0]-G[i-1][0],G[i][1]-G[i-1][1]));
+    const E=seg(u,.05,.9),s0=E*Q0[41],s1=lerp(Q0[40],Q0[Q0.length-1],E),at=m=>{let i=1;while(i<G.length-1&&Q0[i]<m)i++;const k=clamp((m-Q0[i-1])/((Q0[i]-Q0[i-1])||1));return[lerp(G[i-1][0],G[i][0],k),lerp(G[i-1][1],G[i][1],k)]};
+    sp([at(s0),...G.filter((g,i)=>Q0[i]>s0&&Q0[i]<s1),at(s1)],t,al*.95*(1-body)*seg(u,0,.12),1.3,null,.3)}
+  if(body>.01){CR.forEach((g,j)=>{const o=[];for(let i=0;i<=N;i++)o.push(pt(i/N,g));sp(o,t,al*body*(j>1?.9:.4*Math.max(tilt,.01)),j>1?1.2:1,null,j>1?.2:0)});
+    const rib=(v,a,w)=>{const o=CR.map(g=>pt(v,g));sp([...o,o[0]],t,al*body*a,w,null,0)};rib(0,.9,1.2);rib(1,.9,1.2);
+    const m=clamp(Math.round(L*pr/.05),3,10),sh=((d.spin||0)*.06)%1;for(let i=0;i<m;i++){const v=(i+sh)/m,off=Math.abs(v-.5)*L*pr,e=Math.min(1,v*m,(1-v)*m)*clamp((off-.045)/.03);if(e>.03)rib(v,.34*e,1)}}/* a clear middle for the letter */
+  if(lt<.01)return;const c=P(...d.pos),cs=/^[A-Z]$/.test(d.a.callsign||'')?d.a.callsign:'';if(cs){const g=.07*PC.k;ctx.globalCompositeOperation='source-over';const gr=ctx.createRadialGradient(c[0],c[1],g*.35,c[0],c[1],g);gr.addColorStop(0,`rgba(17,11,5,${.85*lt})`);gr.addColorStop(1,'rgba(17,11,5,0)');ctx.fillStyle=gr;ctx.fillRect(c[0]-g,c[1]-g,2*g,2*g);ctx.globalCompositeOperation='lighter';drawLetter(cs,c,.055*PC.k,t,lt)}else dot(c,3*kk(),t,lt)}
+// on standby: a small bead on the first ring out from the core; solid while idle, dashed once away (drawn by drawSat). No one on standby, no ring.
+function drawStandby(lh){let any=0;for(const d of AG.values())if(d.a&&d.sp>0)any=Math.max(any,d.sp*d.al);if(any>.01&&lh>.01)sp(warc(0,0,RS,0,TAU),tint,.09*any*lh,1,null,0)}
 const isQuiet=a=>!a.ask&&a.state!=='failed'&&(a.state==='idle'||a.state==='away');
-const openQ=()=>clamp((cam.z-1.5)/.8);// 0 at fit: quiet helpers folded; 1 once pinched in: each one in its own place
 const satR=(a,detail)=>(a.level||1)>1?.06:.09;// original orb sizes: helper .09, moon .06 (model is in the tap text, not the size)
 const agentName=id=>id==='core'?(S&&S.core&&S.core.name)||'core':(AG.get(id)&&AG.get(id).a&&AG.get(id).a.name)||String(id).split('/').pop();
 function agentText(a){if(a.ask)return`${a.name||a.title} · ${a.ask.text}`;
@@ -473,34 +516,35 @@ function drawLinks(d,al){const[x,y,z]=d.pos,r=.1;
   if((d.a.level||1)>1){const pp=(AG.get(d.a.parent)||{}).pos;if(pp)line(P(...pp),P(...d.pos),MUTE,.35*al,.8,[3,4],0);return}
   const p=d.home&&PORTS.get(d.home);if(!p){line(P(0,0,0),P(x,y,z),MUTE,.35*al,.8,[3,4],0);return}
   const a=p.angle*D,c=Math.cos(a),s=Math.sin(a);
-  if(!FOOT.has(d.home)){FOOT.add(d.home);line(P(c*.46,s*.46,0),P(c*(rimR(p)-.02),s*(rimR(p)-.02),0),MUTE,.35*al,.8,[3,4],0)}
-  const pr=rimR(p),f=[c*(pr+.04),s*(pr+.04),.04*tilt],dx=x-f[0],dy=y-f[1],dz=z-f[2],L=Math.hypot(dx,dy,dz)||1,k=Math.max(0,1-r/L);line(P(...f),P(f[0]+dx*k,f[1]+dy*k,f[2]+dz*k),MUTE,.42*al,.8,[3,4],0)}
+  if(!FOOT.has(d.home)){FOOT.add(d.home);const o=OCC.get(d.home)||0;line(P(c*.35,s*.35,0),P(c*(rimR(p)-.05),s*(rimR(p)-.05),0),o?tint:MUTE,(.42+.2*o)*al,.9,[3,4],0)}
+  const pr=rimR(p),f=[c*(pr+.04),s*(pr+.04),.04*tilt],dx=x-f[0],dy=y-f[1],dz=z-f[2],L=Math.hypot(dx,dy,dz)||1,k=Math.max(0,1-r/L);line(P(...f),P(f[0]+dx*k,f[1]+dy*k,f[2]+dz*k),MUTE,.5*al*(1-seg(d.pp||0,0,.3))*clamp((1.1-L)/.4),.9,[3,4],0)}/* none while it is still travelling there */
 function drawReach(l){FOOT.clear();if(l<.01)return;const done=new Set();
   for(const c of S.calls){if(c.agent==='core'||c.t1!=null)continue;const d=AG.get(c.agent),p=PORTS.get(c.port),k=c.agent+'|'+c.port;if(!d||!d.a||!d.pos||!p||d.home===c.port||done.has(k)||(d.a.level||1)>1)continue;done.add(k);
     line(P(...d.pos),P(Math.cos(p.angle*D)*(rimR(p)+.04),Math.sin(p.angle*D)*(rimR(p)+.04),0),tint,.5*d.al*l,.9,[3,4],0)}}
 function drawSat(d,now,lvH){
   const a=d.a,tgt='agent:'+a.id,F=frameAt(d.pos[0],d.pos[1],true,d.pos[2]),cp=F.c;
-  const ldet=lay('detail',tgt),detail=ldet>.5,lh=lay('health',tgt),rr=satR(a,detail),asked=!!a.ask,failed=a.state==='failed';
+  const ldet=lay('detail',tgt),detail=ldet>.5,lh=lay('health',tgt),pp=d.pp||0,sb=ez(d.sp||0),rr=satR(a,detail)*(1-.4*ez(pp))*(1-.42*sb),asked=!!a.ask,failed=a.state==='failed';
   hit(cp,rr*F.k,tgt,agentText(a),'helpers',lvH*d.al>.3,asked?'you':failed?'err':'');
-  const al0=d.al;
+  const al0=d.al*(1-seg(pp,0,.12));
   if(lvH*al0<.01){// helpers hidden: waiting on you and errors still show
     if(asked){const k=RM?.5:.5+.5*Math.cos(TAU*now/1000);if(!RM)ANIM=true;fring(F,rr+.062+.006*k,BLUE,.35+.4*k,1.1,null,.4)}
     if(failed)cross(cp,3.8*kk(),RED,al0,2);return}
   const A=al0*lvH;let t=tint,al=A,dash=null;const st=a.state;
-  if(asked)t=BLUE;if(failed)t=RED;if(st==='idle')al*=.38;if(st==='away'){al*=.16;dash=[3,3]}// quiet things nearly vanish; working ones stay full strength
+  if(asked)t=BLUE;if(failed)t=RED;if(st==='idle')al*=.38+.3*sb;if(st==='away'){al*=.16+.24*sb;dash=sb>.5?[2,2.5]:[3,3]}// quiet things nearly vanish; working ones stay full strength
   const cs=/^[A-Z]$/.test(a.callsign||'')?a.callsign:'';
   fring(F,rr,t,al,1.2,dash,.4);
-  if(a.kind==='session')fring(F,rr+.022,t,al*.45,.9,[1,3],0);
-  if(ldet>.01)hoopsAt(cp,rr*F.k,a.modelTier,(d.spin||0)*.25,cs?.4:.25,t,al*.85*ldet);/* the model, behind the letter */
+  if(sb>.4){ctx.globalCompositeOperation='source-over';ctx.beginPath();ctx.arc(cp[0],cp[1],rr*F.k-1,0,TAU);ctx.fillStyle=`rgba(17,11,5,${.85*A*clamp(sb*2-.8)})`;ctx.fill();ctx.globalCompositeOperation='lighter'}/* the ring does not run through a bead */
+  if(a.kind==='session')fring(F,rr+.022,t,al*.45*(1-sb),.9,[1,3],0);
+  if(ldet>.01)hoopsAt(cp,rr*F.k,a.modelTier,(d.spin||0)*.25,cs?.4:.25,t,al*.85*ldet*(1-sb));/* the model, behind the letter */
   if(tilt>.02&&d.pos[2]<-.005){const g=P(d.pos[0],d.pos[1],0);line(g,P(d.pos[0],d.pos[1],d.pos[2]),asked?BLUE:MUTE,.6*al0*lvH,1,[2,3],0);sp(farc(frameAt(d.pos[0],d.pos[1],false),.025,0,TAU),asked?BLUE:MUTE,.5*al0*lvH,1,null,0)}// its stem down to (or up from) the plane
   const working=st==='working'||asked;
   if(working){const s0=RM?(d.seed||0):now/1000*1.4+(d.seed||0);if(!RM)ANIM=true;for(let i=0;i<3;i++){const an=s0+i*TAU/3;frad(F,an,rr*.78,rr*1.22,t,al*.9,1.2,.5)}}
-  const mid=w=>cs?drawLetter(cs,cp,rr*PC.k*.58,t,A*w*(working?1:st==='idle'?.75:.4)):dot(cp,(working?3:2)*kk(),t,w*(working?al:al*.55));/* the call-sign letter in place of the dot: full while working, three quarters idle, fainter away */
+  const mid=w=>cs?drawLetter(cs,cp,rr*PC.k*(.58+.1*sb),t,A*w*(working?1:st==='idle'?.75+.1*sb:.4+.15*sb)):dot(cp,(working?3:2)*kk(),t,w*(working?al:al*.55));/* the call-sign letter in place of the dot: full while working, three quarters idle, fainter away */
   if(failed)cross(cp,3.8*kk(),RED,A,2);
   else if(a.health&&a.health.refusedAt&&lh>.01){hollow(cp,3.6*kk(),t,al*lh,1.3);if(lh<1)mid(1-lh)}
   else mid(1);
   const fill=ctxFill(a);
-  if(fill!=null&&ldet>.01){const hi=a.compactAt&&a.peakCtx&&a.ctx?clamp(a.peakCtx/a.ctx.window):null;fillRing(F,rr+.042,fill,hi,a.health&&a.health.cutAt&&lh>.5?1:0,failed?tint:t,(failed?.8:al)*ldet);
+  if(fill!=null&&ldet*(1-sb)>.01){const hi=a.compactAt&&a.peakCtx&&a.ctx?clamp(a.peakCtx/a.ctx.window):null;fillRing(F,rr+.042,fill,hi,a.health&&a.health.cutAt&&lh>.5?1:0,failed?tint:t,(failed?.8:al)*ldet*(1-sb));
     hit(FP(F,Math.cos(-Math.PI/2+fill*TAU)*(rr+.042),Math.sin(-Math.PI/2+fill*TAU)*(rr+.042)),3,'usage:'+a.id,`${a.name} · ${a.ctx.used.toLocaleString('en-US')} of ${a.ctx.window.toLocaleString('en-US')} tokens${a.compactAt&&a.peakCtx?` · before compaction ${a.peakCtx.toLocaleString('en-US')}`:''}`,'detail',ldet*A>.3)}
   const rC=rr+.062;
   if(asked){const k=RM?.5:.5+.5*Math.cos(TAU*now/1000);fring(F,rC+.006*k,BLUE,.35+.4*k,1.1,null,.4)}
@@ -509,14 +553,6 @@ function drawSat(d,now,lvH){
     hit(FP(F,0,-rC),3,'retry:'+a.id,`${a.name} · retry ${h.retry.attempt} of ${h.retry.max}`,'health',lh*A>.3)}}
   if(a.hooks&&a.hooks.count&&lh>.01){hooksAt(F,rr,a.hooks,t,al*lh);hit(FP(F,0,rr+.03),3,'hooks:'+a.id,`${a.name} · hooks ${a.hooks.count} · errors ${a.hooks.errors||0}${a.hooks.stopAt?' · stopped continuing':''}`,'health',lh*A>.3)}
 }
-// folded quiet helpers: one hollow ring at the port most of them last used, out at the quiet distance; one tick per helper around it (solid idle, faint away)
-function drawCluster(par,c,now,lv){if(lv<.01||!c.ids.length)return;
-  let pa=0,best=-1;for(const[a,n]of c.ports)if(n>best){best=n;pa=a}
-  const base=par==='core'?[0,0]:((AG.get(par)||{}).pos||[0,0]),sec=Math.max(0,(now-(c.last||now))/1000),u=clamp(Math.log10(1+sec)/Math.log10(901)),dist=1.45+.35*u;
-  const mx=HW-.15,x=clamp(base[0]+Math.cos(pa*D)*dist,-mx,mx),y=base[1]+Math.sin(pa*D)*dist,zc=-.6*tilt,F=frameAt(x,y,true,zc),rr=PLAIN*.9,n=c.ids.length;if(tilt>.02)line(P(x,y,0),P(x,y,zc),MUTE,.5*lv,1,[2,3],0);
-  fring(F,rr,tint,.45*lv,1.1,[2,3],0);
-  for(let i=0;i<n;i++){const a=-Math.PI/2+i*TAU/n,idle=i<c.idle;frad(F,a,rr+.012,rr+.03,tint,(idle?.6:.22)*lv,1.2,0)}
-  CLPOS.set(par,[x,y]);hit(F.c,(rr+.03)*F.k,'cluster:'+par,`${n} quiet helpers · ${c.idle} idle, ${c.away} away · pinch in to open`,'helpers',lv>.3)}
 function spoke(Rc,f,t,al){const r=Rc+.05+f*(.9-Rc-.05),a=(1-f)**1.1,n=16,a0=-135*D,span=90*D;
   for(let i=0;i<n;i++){const k=Math.sin(Math.PI*(i+.5)/n)**.7;sp(warc(0,0,r,a0+span*i/n,span/n+.2*D),t,a*k*al,1.8,null,.8)}}
 // ---------- the core: the original orchestrator orb (plugin 5434ff6, drawCore), restored as it was ----------
@@ -641,20 +677,20 @@ function drawPorts(now){
     let heat=0;for(const c of S.calls)if(c.port===p.id){if(now-c.t0<900000)heat++;const v=c.t1==null?1:Math.max(0,1-(now-c.t1)/4000);if(v>0){if(c.t1!=null)ANIM=true;lit[c.toolIndex]=Math.max(lit[c.toolIndex]||0,v)}}
     const g=rimOf(p,now,pi),light=Math.max(g.use,g.intro*.7,tapLbl===tgt?.8:0),warm=p.lastAt?Math.exp(-(now-p.lastAt)/300000):0,off=p.status&&p.status!=='ready';
     const w=ts.filter(x=>x.write).length,pr=rimR(p),rI=pr-(ts.length>w?.011+.0085*Math.log2(1+ts.length-w):.005),rO=pr+(w?.011+.0085*Math.log2(1+w):.005);
-    const edge=lerp(off?.2:p.used?.42+.22*warm:.13,1,light)*lr,fill=off?0:lerp(p.used?.13+.1*warm:.008,.4,light)*lr,a0=a-h+.7*D,len=Math.max(.2*D,(2*h-1.4*D)*g.grow);
-    const H=tilt*g.grow*(p.used?.02+.08*Math.min(1,heat/6)+.02*g.use:.004),dash=off?[2,4]:null,gl=light*.8;
-    if(g.grow>.01&&lr>.01){const tO=warc(0,0,rO,a0,len,H),tI=warc(0,0,rI,a0,len,H),e=tO.length-1;
+    const edge=lerp(off?.2:p.used?.3+.18*warm:.13,1,light)*lr*(1-.55*(OCC.get(p.id)||0)),fill=off?0:lerp(p.used?.07+.06*warm:.008,.34,light)*lr*(1-.6*(OCC.get(p.id)||0)),a0=a-h+.7*D,len=Math.max(.2*D,(2*h-1.4*D)*g.grow);
+    const H=tilt*g.grow*(p.used?.02+.08*Math.min(1,heat/6)+.02*g.use:.004),dash=off?[2,4]:null,gl=light*.4;
+    p.H=H;if(g.grow>.01&&lr>.01){const tO=warc(0,0,rO,a0,len,H),tI=warc(0,0,rI,a0,len,H),e=tO.length-1;
       if(H>.006){const bO=warc(0,0,rO,a0,len,0),bI=warc(0,0,rI,a0,len,0);poly([...bO,...[...tO].reverse()],t,fill*.6,true);poly([...bI,...[...tI].reverse()],t,fill*.28,true);
         for(const q of[0,e])poly([bO[q],tO[q],tI[q],bI[q]],t,fill*.7,true);sp(bO,t,edge*.35,.8,dash,0);line(bO[0],tO[0],t,edge*.5,.8,dash,0);line(bO[e],tO[e],t,edge*.5,.8,dash,0)}
       if(fill>.005)poly([...tO,...[...tI].reverse()],t,fill,true);
       sp(tO,t,edge,1.1,dash,gl);sp(tI,t,edge*.7,.9,dash,gl*.5);line(tI[0],tO[0],t,edge*.8,1,dash,0);line(tI[e],tO[e],t,edge*.8,1,dash,0);
       // tools are grooves across the arc, reads on the inner side, writes on the outer: the one in use glows, the rest show while the arc is lit or when you zoom in
-      const ga=Math.max(light*.35*PH(),detail*.4)*g.grow;
+      const ga=Math.max(light*.35*PH(),detail*.4)*g.grow*(1-.85*(OCC.get(p.id)||0));
       ts.forEach((tl,i)=>{const L=lit[i]||0;if(ga<.02&&!L)return;const n=notch(p,i);if(!n)return;const r0=tl.write?pr+.003:rI+.004-.02*L,r1=tl.write?rO-.004+.02*L:pr-.003;
         line(P(Math.cos(n.a)*r0,Math.sin(n.a)*r0,H),P(Math.cos(n.a)*r1,Math.sin(n.a)*r1,H),t,Math.max(ga,L)*lr,.9+1.4*L,null,L)})}
     const top=P(Math.cos(a)*pr,Math.sin(a)*pr,H);
-    if(tilt>.05&&p.used&&lr>.01)line(P(Math.cos(a)*pr,Math.sin(a)*pr,0),P(Math.cos(a)*pr,Math.sin(a)*pr,-1.4),t,.1*tilt*lr,1,[2,5],0);/* the line finished calls sink along */
-    if(g.use>.02&&lr>.01)glowAt(top,34*kk(),t,.34*g.use*g.grow*lr);
+    if(tilt>.05&&p.used&&lr>.01){let low=0;for(const c of S.calls)if(c.port===p.id&&c.t1!=null&&now-c.t1<80000)low=Math.min(low,callAlpha(c,now).z);if(low<-.03)line(P(Math.cos(a)*pr,Math.sin(a)*pr,0),P(Math.cos(a)*pr,Math.sin(a)*pr,low),t,.1*tilt*lr,1,[2,5],0)}/* the line finished calls sink along: only as deep as its lowest one */
+    if(g.use>.02&&lr>.01)glowAt(top,22*kk(),t,.13*g.use*g.grow*lr);
     // errors keep their × at the connector, even with calls hidden
     let errOn=p.errAt!=null&&now-p.errAt<6000;if(errOn)ANIM=true;
     if(!errOn&&lc<.5)for(const c of S.calls)if(c.port===p.id&&c.st==='err'&&callAlpha(c,now).al>.02){errOn=true;break}
@@ -775,9 +811,8 @@ function render(nowP){
     else if(!isQuiet(d.a)){const l=lay('helpers','agent:'+d.a.id);if(l>.01)drawLinks(d,d.al*l)}}// quiet helpers carry no strand
   drawReach(lh);
   const order=[...AG.values()].filter(d=>d.a&&d.pos).sort((a,b)=>(a.a.level||1)-(b.a.level||1));
-  const oq=openQ();
-  for(const d of order)drawSat(d,now,lay('helpers','agent:'+d.a.id)*(d.q?oq:1));
-  if(oq<.99)for(const[par,c]of CL)drawCluster(par,c,now,lay('helpers','cluster:'+par)*(1-oq));
+  drawStandby(lh);for(const d of order)if(d.pp>.01)drawOccupied(d,lay('helpers','agent:'+d.a.id));
+  for(const d of order)drawSat(d,now,lay('helpers','agent:'+d.a.id));
   drawCore(now);
   if(WAVE){const r=(nowP-WAVE.t0)/1000*1.6;if(r>4.2)WAVE=null;else{ANIM=true;sp(warc(0,0,r,0,TAU),t,Math.max(0,.6-r/7),1.4)}}
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
@@ -822,7 +857,7 @@ function sync(s,raw){
   const nm=s.mode==='plan'?'plan':'live';if(nm!==mode){if(!wasFirst)WAVE={t0:performance.now()};mode=nm;tint=mode==='plan'?SIL:AMB;document.body.className='mode-'+mode}
   if(wasFirst){BOOT0=recv;RIM.clear()}
   // arcs keep where they were drawn and slide to their new place when the ring makes room for a connector
-  const was=new Map(wasFirst?[]:PORTS);PORTS.clear();for(const p of s.ports||[]){p.tA=p.angle;p.tH=p.half;const o=was.get(p.id);if(o){p.angle=o.angle;p.half=o.half}PORTS.set(p.id,p)}
+  const was=new Map(wasFirst?[]:PORTS);PORTS.clear();for(const p of s.ports||[]){p.tA=p.angle;p.tH=p.half;const o=was.get(p.id);if(o){p.angle=o.angle;p.half=o.half;p.H=o.H}PORTS.set(p.id,p)}
   const ids=new Set();let si=0;
   for(const a of s.agents||[]){ids.add(a.id);let d=AG.get(a.id);
     if(!d){d={id:a.id,ang:null,dist:wasFirst?null:0,al:wasFirst?1:0,seed:(si*1.7)%TAU};AG.set(a.id,d)}
@@ -876,7 +911,7 @@ function onTap(sx,sy,now){
     const t0=list[0].tgt,id=t0.startsWith('agent:')?t0.slice(6):null,d=id&&AG.get(id);
     if(d&&d.a&&d.a.kind==='session'&&!id.includes('/')){tap1=null;lastTap=null;tapLbl=null;enterChild(id);return}
     /* tapping the folded quiet helpers opens them: the view moves to them on that explicit tap, zoomed until each one stands on its own */
-    if(t0.startsWith('cluster:')){const w=CLPOS.get(t0.slice(8));if(w){tap1=null;lastTap=null;tapLbl=null;animTo({z:2.5,x:w[0]*.85,y:w[1]*.85},450);return}}}
+    }
   if(lastTap&&now-lastTap.t<2500&&Math.hypot(lastTap.x-sx,lastTap.y-sy)<16&&lastTap.list.length>1){const i=(lastTap.i+1)%lastTap.list.length;lastTap={...lastTap,i,t:now};tapLbl=lastTap.list[i];wake();return}
   lastTap={x:sx,y:sy,t:now,i:0,list:list.map(c=>c.tgt)};tapLbl=list[0].tgt;wake()}
 const ptrs=new Map();let g=null;
@@ -1002,7 +1037,7 @@ requestAnimationFrame(()=>requestAnimationFrame(()=>app.classList.remove('init')
 poll();wake();
 // test hooks for automated checks only, inert unless ?test=1
 if(TEST)window.__ollo={state:()=>({z:+cam.z.toFixed(2),x:+cam.x.toFixed(3),y:+cam.y.toFixed(3),tilt:+tilt.toFixed(2),root,tap:tapLbl,labels:[...LB.values()].map(d=>d.textContent),markers:[...MK.keys()],off:[...OFF],sheet,logOpen,anim:ANIM,dead:+deadA.toFixed(2)}),
-  at:t=>{const h=POS.get(t);return h?[Math.round(h.x),Math.round(h.y)]:null},targets:()=>[...POS.keys()],
+  at:t=>{const h=POS.get(t);return h?[Math.round(h.x),Math.round(h.y)]:null},exact:t=>{const h=POS.get(t);return h?[h.x,h.y]:null},targets:()=>[...POS.keys()],
   cam:(z,x,y)=>{cam={z,x,y};wake()},tap:(x,y)=>{onTap(x,y,performance.now()+1e4);wake()},row:i=>rowTap(i),tilt:t=>tiltTo(t,t?-.35:0)};
 })();
 </script>

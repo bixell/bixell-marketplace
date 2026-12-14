@@ -55,6 +55,8 @@ Agents stand side by side next to the tool they use and make room for each other
 | Inner ring of connectors | this Mac: files, shell, builds, the simulator, servers that only run here |
 | Outer ring of connectors | the world: GitHub, web, browsers, artifacts, every connector the account provides |
 | Arc beside a connector | a real tool call, live until its result comes back; longer means it ran longer |
+| Wire cage with a letter | that agent is inside the tool, using it |
+| Small bead near the core | an agent on standby, quiet for two minutes or more; dashed once away |
 | Arc sinking under its connector (3D) | a finished call; depth is how long ago it ended, gone after 90 seconds |
 | A connector's icon | it is in use now (or was tapped) |
 | Red arc with an X, X on a connector | that call returned an error |

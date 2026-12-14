@@ -15,7 +15,7 @@
       "name": "ollo",
       "source": "./plugins/ollo",
       "description": "A live, read-only localhost orb of a Claude Code session and every agent under it.",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "license": "MIT"
     }
   ],
