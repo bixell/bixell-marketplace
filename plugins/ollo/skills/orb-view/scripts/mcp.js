@@ -42,7 +42,8 @@ const TOOLS = [
       'Put an image in front of the person on Ollo, the live agent orb: it strikes in large at the front of the orb with its title, then settles at the tool that made it, where it stays to be tapped open.',
       'Use it for a visual result worth the person\'s attention: a screenshot of what you built, a rendered design, a chart. Not for screenshots you take to check your own work. An image you already send the person with SendUserFile appears on the orb by itself, so do not call both for one image.',
       'As the orchestrator, show the visual results your agents produce when they finish, on the person\'s behalf.',
-      'kind: "image". path: a png, jpg, gif or webp in the working folder or Claude\'s temp folder (not in a hidden folder). title: a few words. from: the tool that made it, e.g. "Browser" or "iOS Simulator" (optional). seconds: how long it stays large at the front before it settles, 3 to 120 (default 15).',
+      'kind: "image". path: a png, jpg, gif or webp in the working folder or Claude\'s temp folder (not in a hidden folder). title: a few words. from: the tool that made it, e.g. "Browser" or "iOS Simulator" (optional). seconds: how long it stays large at the front before it settles, 3 to 120 (default 15). size: how prominent it is (default "normal", a large slot beside the orb).',
+      'size: "full" for something dense the person must read or inspect, such as a screenshot full of detail, a design or a chart: it fills most of the screen, centred, with the orb dimmed behind it, one at a time. "small" when showing several things at once or for a quick reference: a thumbnail beside the orb. Leave it out (normal) otherwise.',
       'Think about how long the person needs to take it in: a simple picture to glance at, about 8 to 10; a screenshot with detail to check, 15 to 30; a dense design, chart or long text, 30 to 60; up to 120 when the person asked to look closely. If the person said how long they want, use that. A touch on the orb sends it on early, so err slightly long.',
       'Shown images stay on this Mac; they appear on the network link only if the person started Ollo with ORB_IMAGES_LAN=1.',
     ].join('\n'),
@@ -54,6 +55,7 @@ const TOOLS = [
         title: { type: 'string', maxLength: 60 },
         from: { type: 'string', maxLength: 40 },
         seconds: { type: 'number', minimum: 3, maximum: 120, default: 15 },
+        size: { type: 'string', enum: ['small', 'normal', 'full'], default: 'normal' },
       },
     },
     annotations: { readOnlyHint: true, openWorldHint: false },
@@ -84,6 +86,7 @@ function check(name, a) {
   }
   if (name === 'ollo_show') {
     if (a.kind && a.kind !== 'image') return 'kind must be image.';
+    if (a.size != null && !['small', 'normal', 'full'].includes(a.size)) return 'size must be small, normal or full.';
     if (a.seconds != null && !(Number.isFinite(+a.seconds) && a.seconds >= 3 && a.seconds <= 120)) return 'seconds must be between 3 and 120.';
     if (typeof a.path !== 'string' || !IMAGE.test(a.path)) return 'path must be a png, jpg, gif or webp file.';
     const p = path.resolve(process.cwd(), a.path.replace(/^~(?=\/)/, process.env.HOME || '~'));
