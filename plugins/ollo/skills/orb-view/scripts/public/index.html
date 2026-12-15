@@ -332,7 +332,7 @@ function doView(x){const by=who(x);
   else if(x.do==='top'){const tr=S.trail||[];if(tr.length>1){const top=tr[0].id;cue('top · '+by);history.replaceState({root:top},'',urlFor(top));goUp(top,false)}}
   else if(x.do==='layers'){for(const k of x.off||[])if(LK.includes(k))OFF.add(k);for(const k of x.on||[])if(LK.includes(k))OFF.delete(k);if(typeof renderLp==='function'&&!$('lp').hidden)renderLp();cue('layers · '+by);wake()}
   else if(x.do==='log'){isM?setSheet(x.open?'half':'closed'):setLog(!!x.open);cue((x.open?'log open':'log closed')+' · '+by)}}
-function doShow(x){const img=new Image();const ar={t0:performance.now()+400,show:x,img};img.onload=()=>{ar.t0=performance.now();ARR.set('show:'+x.id+':'+ar.t0,ar);wake()};img.onerror=()=>{};img.src='/api/shown/'+x.images[0]}
+function doShow(x){const img=new Image();const ar={t0:performance.now()+400,show:x,img,hold:1000*Math.min(120,Math.max(0,+x.seconds||15))};/* seconds held at the front: the request's, else 15 */img.onload=()=>{ar.t0=performance.now();ARR.set('show:'+x.id+':'+ar.t0,ar);wake()};img.onerror=()=>{};img.src='/api/shown/'+x.images[0]}
 const ARR=new Map(),ARR_SHOW=1500,ARR_LAND=2900;
 const flick=(i,t)=>{const x=Math.sin((Math.floor(t*22)+i*7.3)*12.9898)*43758.5453;return x-Math.floor(x)};
 function rimOf(p,now,i){const n=performance.now();let g=RIM.get(p.id);
@@ -798,8 +798,8 @@ function drawPorts(now){
     if(p.id==='files')drawFiles(p,now)}
   icons.sort((x,y)=>x[0]-y[0]);for(const[,...q]of icons)drawIcon(...q);// after every arc, the far side first, so a nearer icon stands in front
 }
-function drawArrivals(){const n=performance.now();for(const[id,ar]of ARR){const skn=ar.skill,sg=skn&&SKA.get(skn),shw=ar.show,sp0=shw&&shw.port&&PORTS.get(shw.port),core=!!(skn||(shw&&!sp0)),p=shw?(sp0?{...sp0,name:shw.title,icon:'image'}:{name:shw.title,icon:'image'}):skn?(sg&&sg.ac!=null?{name:skn,icon:'spark'}:null):PORTS.get(id),u=(n-ar.t0)/ARR_LAND;if(!p||u>1.6){if(skn&&!sg)ARR.delete(id);if(u>1.6)ARR.delete(id);continue}if(u>=1)continue;ANIM=true;
-  const t=tint,sh=Math.min(1,(n-ar.t0)/ARR_SHOW),fl=clamp((n-ar.t0-ARR_SHOW)/(ARR_LAND-ARR_SHOW)),e=fl<.5?2*fl*fl:1-(-2*fl+2)**2/2,pr=skn?SKR:core?.3:rimR(p),a1=skn?sg.ac:core?Math.PI/2-yaw:p.angle*D,near=Math.sin(a1+yaw);
+function drawArrivals(){const n=performance.now();for(const[id,ar]of ARR){if(ar.hold&&RQ.hand>ar.t0+400&&n-ar.t0<ARR_SHOW+ar.hold)ar.hold=Math.max(0,n-ar.t0-ARR_SHOW);/* a touch sends it on */const AS=ARR_SHOW+(ar.hold||0),AL=ARR_LAND+(ar.hold||0);const skn=ar.skill,sg=skn&&SKA.get(skn),shw=ar.show,sp0=shw&&shw.port&&PORTS.get(shw.port),core=!!(skn||(shw&&!sp0)),p=shw?(sp0?{...sp0,name:shw.title,icon:'image'}:{name:shw.title,icon:'image'}):skn?(sg&&sg.ac!=null?{name:skn,icon:'spark'}:null):PORTS.get(id),u=(n-ar.t0)/AL;if(!p||u>1.6){if(skn&&!sg)ARR.delete(id);if(u>1.6)ARR.delete(id);continue}if(u>=1)continue;ANIM=true;
+  const t=tint,sh=Math.min(1,(n-ar.t0)/ARR_SHOW),fl=clamp((n-ar.t0-AS)/(AL-AS)),e=fl<.5?2*fl*fl:1-(-2*fl+2)**2/2,pr=skn?SKR:core?.3:rimR(p),a1=skn?sg.ac:core?Math.PI/2-yaw:p.angle*D,near=Math.sin(a1+yaw);
   const a0=Math.PI/2-yaw,da=wrapA(a1-a0),a=a0+da*e,R1=core?pr:pr+(pr<1?.12:.15)+.04*Math.max(0,near)*tilt,R=lerp(1.6*tilt,R1,e),z1=core?0:.34*pr*((1-near)/2)**1.3*tilt,z=lerp(.28*tilt,z1,e)+.25*Math.sin(Math.PI*e)*tilt;
   const c=P(Math.cos(a)*R,Math.sin(a)*R,z),s=ICS*PC.k*lerp(3.1+1.7*tilt,core?.7:1,e)*(shw?1.35:1),tl=tilt*e,inA=clamp(sh*3),al=inA*(sh<.3&&!RM?(flick(7,sh)<sh/.3?.95:.15):1);
   /* line strike: a hair line strikes across the screen at its height, then the four sides of a square shoot in clockwise, each overshooting

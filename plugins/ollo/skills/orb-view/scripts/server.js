@@ -1171,7 +1171,7 @@ function requestOf(c, id, ts, agentId, cwd) {
     const paths = Array.isArray(x.paths) ? x.paths : [x.path];
     const imgs = paths.map(p => imageOk(p, cwd)).filter(Boolean).slice(0, 4);
     if (!imgs.length) return null;
-    return { id, ts, agent: agentId, kind: 'show', what: 'image', images: imgs, title: clip(typeof x.title === 'string' && x.title ? x.title : base(String(paths[0] || '')), 60), from: typeof x.from === 'string' ? ring.slug(x.from) : null, sent: !!c.sent };
+    return { id, ts, agent: agentId, kind: 'show', what: 'image', images: imgs, title: clip(typeof x.title === 'string' && x.title ? x.title : base(String(paths[0] || '')), 60), from: typeof x.from === 'string' ? ring.slug(x.from) : null, seconds: Number.isFinite(+x.seconds) && +x.seconds > 0 ? Math.min(120, Math.max(3, Math.round(+x.seconds))) : null, sent: !!c.sent };
   }
   return null;
 }
