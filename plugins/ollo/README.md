@@ -69,7 +69,7 @@ Run it without the plugin: `node skills/orb-view/scripts/server.js`.
 
 The plugin starts a small local MCP server with two tools. They change nothing: the call itself, in the session's transcript, is what the orb reads.
 
-- `ollo_view` moves the view: 2D or 3D, into a helper's orb and back up, layers on or off, the event log open or closed. Only the session at the core, or one above it, can move it, and a touch on the orb always wins.
+- `ollo_view` moves the view: 2D or 3D, into a helper's orb and back up, layers on or off, the event log open or closed. Any session or agent in the tree can move it, and a touch on the orb always wins.
 - `ollo_show` puts an image in front of you: it strikes in at the front of the orb, then settles as a pin on the tool that made it. Tap the pin to see it again. Images a session sends you appear by themselves.
 
 As Alpha, the orchestrator uses both on your behalf: it shows the visual results its agents bring back, and takes the view into an agent whose work is worth watching, then back up. You can also just ask any session: "show me that on the orb", "go into Golf", "switch to 3D".

@@ -140,6 +140,57 @@ function allMetas() {
   return out;
 }
 
+// Sessions started by the Agent SDK (for example from Even Realities glasses through even-terminal) have a transcript and no desktop
+// metadata. Top-level transcripts whose head says entrypoint "sdk-ts" become synthetic roots. Only the head is read, through decodable().
+const sdkCache = new Map(); // file -> { mtime, info }
+let sdkList = { at: 0, metas: [] };
+const SDK_LIST_TTL = 5000;
+function sdkHead(file) {
+  try {
+    const fd = fs.openSync(file, 'r'), buf = Buffer.alloc(HEAD_BYTES);
+    let n; try { n = fs.readSync(fd, buf, 0, HEAD_BYTES, 0); } finally { fs.closeSync(fd); }
+    let from = 0, first = 0, cwd = null, entry = null;
+    for (;;) {
+      const nl = buf.indexOf(10, from);
+      if (nl < 0 || nl >= n) break;
+      if (nl - from > 1 && decodable(buf, from, nl)) {
+        try {
+          const o = JSON.parse(buf.toString('utf8', from, nl));
+          if (isObj(o)) {
+            if (!entry && typeof o.entrypoint === 'string') entry = o.entrypoint;
+            if (!cwd && typeof o.cwd === 'string') cwd = o.cwd;
+            if (!first) first = tsOf(o) || 0;
+          }
+        } catch {}
+      }
+      if (entry && cwd && first) break;
+      from = nl + 1;
+    }
+    return entry === 'sdk-ts' && cwd ? { cwd, first } : null;
+  } catch { return null; }
+}
+function sdkMetas(known, now) {
+  if (Date.now() - sdkList.at < SDK_LIST_TTL) return sdkList.metas.filter(m => !known.has(m.cliSessionId));
+  const metas = [];
+  for (const p of safeDir(PROJECTS)) {
+    const dir = path.join(PROJECTS, p);
+    for (const f of safeDir(dir)) {
+      const m = /^([\w-]+)\.jsonl$/.exec(f);
+      if (!m) continue;
+      const fp = path.join(dir, f), st = statOf(fp);
+      if (!st || !st.isFile() || now - st.mtimeMs >= ROOT_LIST_WINDOW) continue;
+      let c = sdkCache.get(fp);
+      if (!c || c.mtime !== st.mtimeMs) { c = { mtime: st.mtimeMs, info: sdkHead(fp) }; sdkCache.set(fp, c); }
+      if (!c.info) continue;
+      transcriptCache.set(m[1], fp);
+      metas.push({ sessionId: 'sdk_' + m[1], cliSessionId: m[1], title: 'Glasses · ' + (path.basename(c.info.cwd) || c.info.cwd), cwd: c.info.cwd,
+        createdAt: c.info.first || st.mtimeMs, lastActivityAt: st.mtimeMs });
+    }
+  }
+  sdkList = { at: Date.now(), metas };
+  return metas.filter(m => !known.has(m.cliSessionId));
+}
+
 const transcriptCache = new Map();
 function findTranscript(cliId) {
   if (!cliId || !/^[\w-]+$/.test(cliId)) return null;
@@ -758,8 +809,10 @@ function cleanOut(o, key) {
   return o;
 }
 function buildState(rootId, now) {
-  const metas = allMetas();
-  metas.forEach(learnMcp);
+  const desk = allMetas();
+  desk.forEach(learnMcp);
+  const known = new Set(); for (const m of desk) { if (m.cliSessionId) known.add(m.cliSessionId); if (m.lastAssistantCliSessionId) known.add(m.lastAssistantCliSessionId); }
+  const metas = desk.concat(sdkMetas(known, now));
   const byId = new Map(metas.map(m => [m.sessionId, m]));
   const byCli = new Map(); for (const m of metas) { if (m.cliSessionId) byCli.set(m.cliSessionId, m); if (m.lastAssistantCliSessionId && !byCli.has(m.lastAssistantCliSessionId)) byCli.set(m.lastAssistantCliSessionId, m); }
   const hidden = HIDDEN;
@@ -996,8 +1049,8 @@ function buildState(rootId, now) {
         if (now - u.ts < DIRECT_WINDOW && r && !r.isError && !r.denyKind) {
           const cwd = (n.meta || byId.get(n.session) || {}).cwd;
           const q = requestOf(c, id, u.ts, agentId, cwd);
-          // the view answers only to the session at the core; anyone in the tree may show something
-          if (q && (q.kind === 'show' || agentId === 'core')) requests.push(q);
+          // anyone in the tree may move the view or show something; the person's touch still wins in the page
+          if (q) requests.push(q);
         }
         continue;
       }

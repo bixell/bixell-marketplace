@@ -20,7 +20,7 @@ const TOOLS = [
     description: [
       'Move the view of Ollo, the live agent orb the person watches on this Mac, their phone or a wall. The call changes nothing here: Ollo reads it from this session and moves its view. Any touch on the orb overrides it.',
       'Use it when the person asks to change what the orb shows ("show me that in 3D", "open Juliett", "go back up", "hide the calls"). As the orchestrator, also use it on the person\'s behalf at clear moments: dive into a helper or nested session you started when watching it is the point, and come back up (do: "up") when it reports back.',
-      'Only the session at the centre of the orb, or a session above it, moves the view; a helper\'s call is ignored.',
+      'Any session or agent the person is watching in the orb can move the view. Keep it rare: at most one change per hand-off. A touch on the orb always wins.',
       'do: "2d" | "3d" | "dive" (with target: a call-sign letter like "J", a helper\'s name, or a session id) | "up" (one level out) | "top" (back to the top session) | "layers" (with on / off: lists of ' + LAYERS.join(', ') + ') | "log" (with open: true or false, the event log).',
     ].join('\n'),
     inputSchema: {

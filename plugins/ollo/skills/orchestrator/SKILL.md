@@ -76,7 +76,7 @@ This is part of your job. Call them yourself, without being asked, at these mome
 
 Keep it rare and purposeful: at most one view change per hand-off, never two within a few seconds, never for decoration. If the tool answers that Ollo is not running, do not tell the person anything is on screen.
 
-Agents you boot do not move the view (the orb ignores their `ollo_view` calls). They use `ollo_show` only when their task contract asks them to show a visual result.
+Agents you boot can move the view too (any session in the tree can), but keep it rare: at most one change per hand-off, and a touch on the orb wins. They use `ollo_show` only when their task contract asks them to show a visual result.
 
 ## The host's rules
 
