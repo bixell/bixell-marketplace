@@ -6,12 +6,14 @@
 //   - each session's transcript tail:       ~/.claude/projects/<project>/<cliSessionId>.jsonl
 //   - each session's subagent transcripts:  ~/.claude/projects/<project>/<cliSessionId>/subagents/agent-*.jsonl (+ .meta.json)
 //   - MCP server NAMES only from Claude Code's config (~/.claude.json, .mcp.json, enabled plugins)
+//   - image files a session explicitly showed (ollo_show, or an image it sent the person), served to this Mac only unless ORB_IMAGES_LAN=1
 // Never reads api-request / api-request-blob / api-request-shape / data-flow-* rows: they hold full prompts.
 //
 // Config (env): PORT (default 4848), ORB_LAN=0 (this Mac only), ORB_ROOT_ID (session at the core),
-//   ORB_HIDE (comma-separated session ids never shown).
+//   ORB_HIDE (comma-separated session ids never shown), ORB_IMAGES_LAN=1 (shown images also on the network link).
 // Run: node server.js  → http://localhost:4848
 'use strict';
+const crypto = require('crypto');
 const STALE_TASK_MS = 3 * 3600_000;
 const http = require('http');
 const fs = require('fs');
@@ -209,6 +211,12 @@ const isUuid = k => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(k);
 
 // ---------- tool → port + reach ----------
 const NOISE = /^(update_plan|wrap_up|ToolSearch|mark_chapter|show_pane|close_pane|get_layout|TodoWrite|TaskCreate|TaskUpdate|TaskList|TaskGet|TaskStop|TaskOutput|SendUserFile|Skill|EnterPlanMode|read_widget_context|read_me|set_session_title|dismiss_task|hand_off_to_session|propose_branch|SubagentHandback|ReadNotifications|ListAgents|McpTaskCheck|ListSkills|SearchSkills|SuggestSkills|ListPlugins|SearchPlugins|SuggestPluginInstall|ReportFindings|FetchInboxMessage|SendToProject\w*|EnterWorktree|ExitWorktree|PushNotification)$/;
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
+const IMAGE_MAX = 15 * 1024 * 1024;
+const DIRECT_WINDOW = 10 * 60_000;   // a view or show request older than this is not sent to the page
+const VIEW_DO = new Set(['2d', '3d', 'dive', 'up', 'top', 'layers', 'log']);
+const LAYER_KEYS = new Set(['calls', 'helpers', 'detail', 'health', 'think', 'plan', 'outputs', 'time', 'rim', 'cues']);
+const SHOWN = new Map();             // image id -> absolute path, filled only from requests in sessions Ollo is drawing
 const NOISE_SERVER = /^(ccd_|ccd-|claude-code-remote$|mcp-registry$)/;
 const READ_VERB = /^(get|list|search|read|query|describe|show|find|fetch|lookup|whoami|retrieve|check|preview|inspect|view|count|resolve|batch_get|export|download|capabilities_(discover|describe)|db_(get|list|query|whoami|usage|profiles))|_(get|list|search|read|query)_|(^|_)status$/i;
 const LOOK_MCP = /^(navigate|read_page|get_page_text|find|screenshot|tabs_context|read_console|read_network|zoom|app_screenshot|list_)/;
@@ -228,6 +236,13 @@ function classify(name, input) {
   let short = n, server = '';
   const m = /^mcp__(.+?)__(.+)$/.exec(n);
   if (m) { server = m[1]; short = m[2]; }
+  // Ollo's own two tools: a session asks the orb to move its view, or to show something. The call itself is the request; Ollo only reads it.
+  if (m && /ollo/i.test(server) && /^ollo_(view|show)$/.test(short)) return { direct: short.slice(5), input };
+  // An image a session sends the person is already judged worth showing: it gets the same entrance.
+  if (n === 'SendUserFile') {
+    const imgs = (Array.isArray(input.files) ? input.files : []).filter(f => typeof f === 'string' && IMAGE_EXT.test(f)).slice(0, 4);
+    return imgs.length ? { direct: 'show', input: { kind: 'image', paths: imgs, title: typeof input.caption === 'string' ? input.caption : '' }, sent: true } : null;
+  }
   if (NOISE.test(short) || NOISE_SERVER.test(server)) return null;
   if (!m) {
     if (/^(Read|Glob|Grep|LSP)$/.test(n)) return { fam: 'files', fx: 'look', write: false, tool: n, label: clip(`${n.toLowerCase()} ${base(input.file_path || input.path || input.pattern || '')}`, 80) };
@@ -756,7 +771,12 @@ function buildState(rootId, now) {
     .slice(0, 30)
     .map(m => ({ id: m.sessionId, title: m.title || personName(m), lastActivity: num(m.lastActivityAt), kids: kidsOf(m.sessionId) }));
 
+  // The core can also be a helper inside a session: "<session id>/<helper key>". The key is only ever compared with the files that exist.
+  const slash = typeof rootId === 'string' ? rootId.indexOf('/') : -1;
+  let subId = slash > 0 ? rootId : null;
+  if (subId) rootId = rootId.slice(0, slash);
   if (!rootId || !byId.has(rootId) || hidden.has(rootId)) {
+    subId = null;
     const env = ROOT_ID;
     rootId = env && byId.has(env) ? env : null;
     if (!rootId) {
@@ -765,7 +785,7 @@ function buildState(rootId, now) {
     }
   }
   const emptyTime = { marks: [], beads: [], modeSpans: [], tasks: [], queued: [] };
-  if (!rootId) return { v: 1, now, root: null, title: '', trail: [], roots, mode: 'live', permissionMode: null, watched: false, fork: null, header: null, core: null, agents: [], ports: [], calls: [], time: emptyTime, events: [] };
+  if (!rootId) return { v: 1, now, root: null, title: '', trail: [], roots, mode: 'live', permissionMode: null, watched: false, fork: null, header: null, core: null, agents: [], ports: [], calls: [], time: emptyTime, events: [], requests: [] };
   const root = byId.get(rootId);
 
   // The breadcrumb: from the top-level session down to the core.
@@ -778,7 +798,7 @@ function buildState(rootId, now) {
 
   // Sessions in this tree: the root and every live session started from it, down the chain.
   const inTree = new Set([rootId]);
-  for (let grew = true; grew;) {
+  for (let grew = !subId; grew;) {
     grew = false;
     for (const m of metas) {
       if (inTree.has(m.sessionId) || m.isArchived || hidden.has(m.sessionId)) continue;
@@ -801,17 +821,19 @@ function buildState(rootId, now) {
       const mm = /^agent-(.+)\.jsonl$/.exec(f);
       if (!mm) continue;
       const jf = path.join(subDir, f), st = statOf(jf);
-      if (!st || now - st.mtimeMs > SUB_WINDOW) continue;
+      const nid = `${sid}/${mm[1]}`, opened = nid === subId;
+      if (!st || (now - st.mtimeMs > SUB_WINDOW && !opened)) continue;
       let sm = {};
       try { const j = JSON.parse(fs.readFileSync(path.join(subDir, `agent-${mm[1]}.meta.json`), 'utf8')); if (isObj(j)) sm = j; } catch {}
-      if (sm.finished && now - st.mtimeMs > EVENT_WINDOW) continue;
+      if (sm.finished && now - st.mtimeMs > EVENT_WINDOW && !opened) continue;
       const t2 = parseTranscript(jf);
-      const nid = `${sid}/${mm[1]}`;
       nodes.push({ id: nid, kind: 'subagent', session: sid, subMeta: sm, t: t2, mtime: st.mtimeMs, agentKey: mm[1] });
       if (t2) for (const id of t2.order) { const u = t2.uses.get(id); if (u && u.c && u.c.spawn) owner.set(id, nid); }
     }
   }
   const nodeById = new Map(nodes.map(n => [n.id, n]));
+  if (subId && nodeById.has(subId)) rootId = subId; else subId = null; // a helper that is not there shows its session instead
+  const topId = root.sessionId;
   const aid = id => id === rootId ? 'core' : id;
 
   // ---------- agents ----------
@@ -820,14 +842,21 @@ function buildState(rootId, now) {
   for (const n of nodes) nameOf.set(n.id, n.kind === 'session' ? personName(n.meta) : clip(n.subMeta.description || n.subMeta.agentType || 'helper', 60));
   const parentOf = new Map();
   for (const n of nodes) {
-    if (n.id === rootId) continue;
+    if (n.id === topId) continue;
     let parent;
-    if (n.kind === 'session') { const p = n.meta.spawnedFrom && n.meta.spawnedFrom.sessionId; parent = p && inTree.has(p) && p !== n.id ? p : rootId; }
+    if (n.kind === 'session') { const p = n.meta.spawnedFrom && n.meta.spawnedFrom.sessionId; parent = p && inTree.has(p) && p !== n.id ? p : topId; }
     else {
       parent = owner.get(n.subMeta.toolUseId) || (n.subMeta.parentAgentId && nodeById.has(`${n.session}/${n.subMeta.parentAgentId}`) ? `${n.session}/${n.subMeta.parentAgentId}` : n.session);
       if (parent === n.id) parent = n.session;
     }
     parentOf.set(n.id, parent);
+  }
+  if (subId) { // only this helper and the ones it started; the trail names every helper above it
+    const under = id => { for (let x = id, g = 0; x && g < 32; g++) { if (x === subId) return true; x = parentOf.get(x); } return false; };
+    for (let i = nodes.length - 1; i >= 0; i--) if (!under(nodes[i].id)) nodes.splice(i, 1);
+    const up = [];
+    for (let x = subId, g = 0; x && x !== topId && g < 32; g++) { up.unshift({ id: x, title: nameOf.get(x) }); x = parentOf.get(x); }
+    trail.push(...up);
   }
   const levelOf = id => { let l = 0, x = id; for (let g = 0; x !== rootId && g < 32; g++) { x = parentOf.get(x); l++; if (!x) break; } return l; };
 
@@ -938,7 +967,7 @@ function buildState(rootId, now) {
   const calls = [];
   const portUse = new Map(); // port id -> { lastAt, errAt }
   const markPort = (pid, ts, err) => { let u = portUse.get(pid); if (!u) portUse.set(pid, u = { lastAt: 0, errAt: null }); u.lastAt = Math.max(u.lastAt, ts); if (err) u.errAt = Math.max(u.errAt || 0, ts); };
-  const pins = new Map(), files = new Map(), tasks = [], marks = [], queued = [];
+  const pins = new Map(), files = new Map(), tasks = [], marks = [], queued = [], requests = [];
   for (const n of nodes) {
     const t = n.t;
     if (!t) continue;
@@ -961,6 +990,15 @@ function buildState(rootId, now) {
       if (c.wake) {
         if (u.ts + c.wake * 1000 > now - DAY) beads.push({ kind: 'wake', at: u.ts + c.wake * 1000, tip: `wake-up · ${c.reason}` });
         if (recent) events.push({ id: `wk:${id}`, ts: u.ts, type: 'sched', agent: agentId, text: 'wake-up set', dim: `in ${Math.round(c.wake / 60)} min · ${c.reason}` });
+        continue;
+      }
+      if (c.direct) {
+        if (now - u.ts < DIRECT_WINDOW && r && !r.isError && !r.denyKind) {
+          const cwd = (n.meta || byId.get(n.session) || {}).cwd;
+          const q = requestOf(c, id, u.ts, agentId, cwd);
+          // the view answers only to the session at the core; anyone in the tree may show something
+          if (q && (q.kind === 'show' || agentId === 'core')) requests.push(q);
+        }
         continue;
       }
       if (c.hire) { if (recent) events.push({ id: `hr:${id}`, ts: u.ts, type: 'spawn', agent: agentId, text: `proposed a session · ${c.hire}`, dim: '' }); continue; }
@@ -1014,9 +1052,9 @@ function buildState(rootId, now) {
 
   // ---------- the core ----------
   const rn = nodeById.get(rootId), rt = rn.t;
-  const rootLast = Math.max(num(root.lastActivityAt), rt ? rt.lastRowTs : 0, rt ? rt.mtime : 0);
+  const rootLast = Math.max(subId ? 0 : num(root.lastActivityAt), rt ? rt.lastRowTs : 0, rt ? rt.mtime : 0);
   const helperBusy = [...isWorking.values()].some(Boolean);
-  const busy = busyOf(rt, now);
+  const busy = subId && rn.subMeta.finished ? null : busyOf(rt, now);
   let coreState;
   if (rt && rt.apiErrorAt) coreState = 'failed';
   else if (rt && rt.lastRowKind === 'prompt' && now - rt.lastTyped < 5000) coreState = 'listening';
@@ -1045,6 +1083,26 @@ function buildState(rootId, now) {
     if (last && now - m.at < EVENT_WINDOW) events.push({ id: `md:${m.at}`, ts: m.at, type: 'mode', agent: 'core', text: md === 'plan' ? 'plan mode' : 'live', dim: m.mode });
   }
 
+  // ---------- view requests from the sessions above this orb ----------
+  for (const c of trail.slice(0, -1)) {
+    const m = byId.get(c.id), file = m && findTranscript(m.cliSessionId || m.lastAssistantCliSessionId), t = file ? parseTranscript(file) : null;
+    if (!t) continue;
+    for (const id of t.order.slice(-300)) {
+      const u = t.uses.get(id), cc = u && u.c, r = t.results.get(id);
+      if (!cc || cc.direct !== 'view' || now - u.ts > DIRECT_WINDOW || !r || r.isError || r.denyKind) continue;
+      const q = requestOf(cc, id, u.ts, 'above', m.cwd);
+      if (q) requests.push(q);
+    }
+  }
+
+  // ---------- shown images settle at the tool that made them (else Files), as a pin that can be tapped to show again ----------
+  for (const q of requests) {
+    if (q.kind !== 'show') continue;
+    q.port = q.from && ports.has(q.from) ? q.from : ports.has('files') ? 'files' : null;
+    const url = '/api/shown/' + q.images[0];
+    if (q.port) pins.set(url, { port: q.port, kind: 'image', label: q.title, url, ts: q.ts });
+  }
+
   // ---------- fork ----------
   let fork = null;
   if (rt && rt.fork) {
@@ -1068,7 +1126,7 @@ function buildState(rootId, now) {
   for (const e of events) { e.agent = aid(e.agent); if (e.target && e.target.kind === 'agent') e.target.id = aid(e.target.id); if (e.target === undefined) e.target = null; }
   return {
     v: 1, now,
-    root: rootId, title: root.title || personName(root), trail, roots,
+    root: rootId, title: subId ? nameOf.get(subId) : root.title || personName(root), trail, roots,
     mode, permissionMode,
     watched: !!(rt && rt.bridgeAt && now - rootLast < 15 * 60_000),
     fork,
@@ -1078,7 +1136,44 @@ function buildState(rootId, now) {
     calls: calls.slice(-400),
     time: { marks: marks.slice(-300), beads: beads.filter(b => Math.abs(now - b.at) < DAY).sort((a, b) => a.at - b.at).slice(-60), modeSpans: modeSpans.filter(s => !s.to || now - s.to < DAY), tasks: tasks.sort((a, b) => a.from - b.from).slice(-40), queued },
     events: events.slice(-400),
+    requests: requests.sort((a, b) => a.ts - b.ts).slice(-20),
   };
+}
+// A shown image must be a real image file of a sensible size, in the folder the session works in or Claude's temp folders, never in a hidden folder.
+function imageOk(p, cwd) {
+  try {
+    if (typeof p !== 'string' || !IMAGE_EXT.test(p)) return null;
+    const abs = path.resolve(typeof cwd === 'string' && cwd ? cwd : HOME, p.replace(/^~(?=\/)/, HOME));
+    const real = fs.realpathSync(abs), st = fs.statSync(real);
+    if (!st.isFile() || st.size > IMAGE_MAX || st.size === 0) return null;
+    if (real.split(path.sep).some(x => x.startsWith('.') && x.length > 1)) return null;
+    const tmp = /^\/(private\/)?tmp\/claude-/.test(real) || real.startsWith(path.join(os.tmpdir(), 'claude-'));
+    const under = typeof cwd === 'string' && cwd && (real === cwd || real.startsWith(fs.realpathSync(cwd) + path.sep));
+    if (!tmp && !under) return null;
+    const id = crypto.createHash('sha1').update(real + ':' + st.mtimeMs).digest('hex').slice(0, 16);
+    if (SHOWN.size > 200) SHOWN.delete(SHOWN.keys().next().value);
+    SHOWN.set(id, real);
+    return id;
+  } catch { return null; }
+}
+function requestOf(c, id, ts, agentId, cwd) {
+  const x = c.input || {};
+  if (c.direct === 'view') {
+    const d = String(x.do || '').toLowerCase();
+    if (!VIEW_DO.has(d)) return null;
+    const out = { id, ts, agent: agentId, kind: 'view', do: d };
+    if (d === 'dive' && typeof x.target === 'string') out.target = clip(x.target, 80);
+    if (d === 'layers') { out.on = (Array.isArray(x.on) ? x.on : []).filter(k => LAYER_KEYS.has(k)); out.off = (Array.isArray(x.off) ? x.off : []).filter(k => LAYER_KEYS.has(k)); }
+    if (d === 'log') out.open = x.open !== false;
+    return out;
+  }
+  if (c.direct === 'show' && (x.kind === 'image' || x.kind == null)) {
+    const paths = Array.isArray(x.paths) ? x.paths : [x.path];
+    const imgs = paths.map(p => imageOk(p, cwd)).filter(Boolean).slice(0, 4);
+    if (!imgs.length) return null;
+    return { id, ts, agent: agentId, kind: 'show', what: 'image', images: imgs, title: clip(typeof x.title === 'string' && x.title ? x.title : base(String(paths[0] || '')), 60), from: typeof x.from === 'string' ? ring.slug(x.from) : null, sent: !!c.sent };
+  }
+  return null;
 }
 function relPath(fp, cwd) { if (typeof cwd === 'string' && cwd && fp.startsWith(cwd + path.sep)) return fp.slice(cwd.length + 1); return fp; }
 
@@ -1113,6 +1208,8 @@ const FILES = {
   '/public/icons.js': ['icons.js', 'text/javascript; charset=utf-8'],
 };
 const MAX_URL = 8192;
+const IMAGES_LAN = process.env.ORB_IMAGES_LAN === '1';
+const isLoopback = a => typeof a === 'string' && /^(127\.|::1$|::ffff:127\.)/.test(a);
 function send(res, code, type, body) {
   try { res.writeHead(code, { ...SECURITY, 'content-type': type, 'cache-control': 'no-store' }); res.end(body); } catch { /* the client went away */ }
 }
@@ -1137,6 +1234,14 @@ function handler(req, res) {
         return send(res, 500, 'text/plain', 'Could not build the orb state; see the server console.');
       }
       return send(res, 200, 'application/json', body);
+    }
+    const sm = /^\/api\/shown\/([0-9a-f]{16})$/.exec(url.pathname);
+    if (sm) {
+      const fp = SHOWN.get(sm[1]);
+      if (!fp) return send(res, 404, 'text/plain', 'Not found');
+      if (!IMAGES_LAN && !isLoopback(req.socket && req.socket.remoteAddress)) return send(res, 403, 'text/plain', 'Shown images stay on this Mac');
+      const ext = path.extname(fp).slice(1).toLowerCase(), type = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[ext];
+      return fs.readFile(fp, (err, body) => err ? send(res, 404, 'text/plain', 'Not found') : send(res, 200, type, body));
     }
     const file = Object.prototype.hasOwnProperty.call(FILES, url.pathname) ? FILES[url.pathname] : null;
     if (file) return sendFile(res, file[0], file[1]);

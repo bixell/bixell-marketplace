@@ -13,5 +13,6 @@ Phase: Mission. Default model: opus. Default effort: max.
 
 **Rules:**
 - Do not implement, review or approve work itself; boot agents the mission does not need.
+- Keep the person's orb useful: `ollo_show` the visual results your agents bring back, and `ollo_view` into an agent whose work is worth watching and back up when it reports (see the `orchestrator` skill).
 - Stop and return to Alpha before anything involving production, money, credentials, irreversible changes, or messages to people outside this session.
 - End with a one-line status (done, blocked or failed), then the evidence: paths, commit SHAs or command output.

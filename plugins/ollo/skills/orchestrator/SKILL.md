@@ -65,6 +65,19 @@ Nothing merges or deploys until both hold:
 
 Only then does Papa merge and Yankee deploy, and anything outward-facing (pushing to a shared remote, opening a PR, deploying, publishing) also needs the person's yes.
 
+## On the orb: show results and move the view, on the person's behalf
+
+The person watches the mission on Ollo's orb. Ollo's own MCP server gives you two tools for it, `ollo_view` and `ollo_show` (if they are not loaded, search the tools for "ollo"). Calling one changes nothing in the work: Ollo reads the call from your transcript and moves its view or shows the image. A touch on the orb always wins.
+
+This is part of your job. Call them yourself, without being asked, at these moments:
+- **Show visual results.** When an agent reports back with something visual (a screenshot of what it built, a rendered design, a chart), check it first, then `ollo_show` it: `path`, a title of a few words, and `from` the tool that made it (for example `Browser` or `iOS Simulator`). One call per result worth seeing; never the screenshots agents take to check their own work. An image you already sent the person with SendUserFile shows by itself, so do not show it twice.
+- **Take the person to the action.** When you boot an agent whose work is worth watching as it happens (a browser run, a simulator run, a long build), `ollo_view` with `do: "dive"` and its call-sign letter as `target`. When it reports back, `ollo_view` with `do: "up"`.
+- **When the person asks** ("show me Golf", "in 3D", "hide the calls", "open the log"), do it with `ollo_view`.
+
+Keep it rare and purposeful: at most one view change per hand-off, never two within a few seconds, never for decoration. If the tool answers that Ollo is not running, do not tell the person anything is on screen.
+
+Agents you boot do not move the view (the orb ignores their `ollo_view` calls). They use `ollo_show` only when their task contract asks them to show a visual result.
+
 ## The host's rules
 
 - Follow the host app's own rules for starting sessions, including any approval it asks the person for.

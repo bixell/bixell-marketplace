@@ -24,6 +24,7 @@ It never writes anything, never messages anyone, and never approves anything. Te
    | `ORB_HIDE` | Comma-separated session ids never shown | none |
    | `PORT` | Server port | `4848` |
    | `ORB_LAN` | On by default: it also listens on the Wi-Fi (phone or TV). `0` keeps it on this Mac only. | on |
+   | `ORB_IMAGES_LAN` | `1` also serves shown images on the network link | off |
 2. If something already answers on the port (`curl -s -o /dev/null -w '%{http_code}' http://localhost:4848/api/state`), reuse it. Otherwise run the server in the background, never in the foreground:
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/skills/orb-view/scripts/server.js"
@@ -36,7 +37,15 @@ It never writes anything, never messages anyone, and never approves anything. Te
 
    If the server was started with `ORB_LAN=0`, give only the Mac link.
 4. Optional URL parameters: `?root=<session id>` picks the core; `?log=1` opens the event terminal.
-5. Moving around: the view moves only under the person's hand. Pinch or scroll to zoom, drag to pan, two fingers up or down to tilt, double-tap to reset. Tapping a session satellite opens its own orb; the breadcrumb, Escape or the browser's back button comes out again. A `?root=` link to a nested session opens zoomed in, with the breadcrumb built from its parents.
+5. Moving around: the view moves under the person's hand, or when the session at the core (or one above it) asks with `ollo_view` (below); a touch always wins. Pinch or scroll to zoom, drag to pan, two fingers up or down to tilt, double-tap to reset. Tapping a session satellite opens its own orb; the breadcrumb, Escape or the browser's back button comes out again. A `?root=` link to a nested session opens zoomed in, with the breadcrumb built from its parents.
+
+## Moving the view and showing images from a session
+
+The plugin also starts a small local MCP server (`scripts/mcp.js`, no dependencies) with two tools. They change nothing; the call itself, in the session's transcript, is what Ollo reads.
+- `ollo_view` — `do`: `2d`, `3d`, `dive` (with `target`: a call-sign letter, helper name or session id), `up`, `top`, `layers` (with `on` / `off`), `log` (with `open`). Only the session at the core, or one above it, moves the view; a helper's call is ignored.
+- `ollo_show` — `kind: "image"`, `path` (png, jpg, gif or webp in the working folder or Claude's temp folder), `title`, `from` (the tool that made it). The image strikes in at the front of the orb and settles as a pin on that connector (else Files); tapping the pin shows it again.
+
+Use them when the person asks ("show me that on the orb", "go into Golf"). An image a session sends the person with SendUserFile appears on the orb by itself. Shown images stay on this Mac; `ORB_IMAGES_LAN=1` also puts them on the network link, where anyone on the same Wi-Fi could see them.
 
 ## Who appears
 
@@ -56,7 +65,7 @@ Agents stand side by side next to the tool they use and make room for each other
 | Outer ring of connectors | the world: GitHub, web, browsers, artifacts, every connector the account provides |
 | Arc beside a connector | a real tool call, live until its result comes back; longer means it ran longer |
 | Wire cage with a letter | that agent is inside the tool, using it |
-| Small bead near the core | an agent on standby, quiet for two minutes or more; dashed once away |
+| Plain arc on the quiet ring, just inside the time ring | an agent on standby, quiet for two minutes or more |
 | Arc sinking under its connector (3D) | a finished call; depth is how long ago it ended, gone after 90 seconds |
 | A connector's icon | it is in use now (or was tapped) |
 | Red arc with an X, X on a connector | that call returned an error |

@@ -61,8 +61,20 @@ There is no text on the orb at rest. Tap or hover anything for its name.
 | `ORB_HIDE` | Comma-separated session ids never shown | none |
 | `PORT` | Server port | `4848` |
 | `ORB_LAN` | On by default: the orb is also on the Wi-Fi for a phone or TV, and shows session titles, tool names, file names and message text to anyone on that network. `0` keeps it on this Mac only. | on |
+| `ORB_IMAGES_LAN` | `1` also serves images that sessions show on the network link | off |
 
 Run it without the plugin: `node skills/orb-view/scripts/server.js`.
+
+## Showing things and moving the view from a session
+
+The plugin starts a small local MCP server with two tools. They change nothing: the call itself, in the session's transcript, is what the orb reads.
+
+- `ollo_view` moves the view: 2D or 3D, into a helper's orb and back up, layers on or off, the event log open or closed. Only the session at the core, or one above it, can move it, and a touch on the orb always wins.
+- `ollo_show` puts an image in front of you: it strikes in at the front of the orb, then settles as a pin on the tool that made it. Tap the pin to see it again. Images a session sends you appear by themselves.
+
+As Alpha, the orchestrator uses both on your behalf: it shows the visual results its agents bring back, and takes the view into an agent whose work is worth watching, then back up. You can also just ask any session: "show me that on the orb", "go into Golf", "switch to 3D".
+
+New connectors and skills that appear mid-session get the same entrance as a shown image.
 
 ## Files
 
@@ -70,6 +82,7 @@ Run it without the plugin: `node skills/orb-view/scripts/server.js`.
 |---|---|
 | `skills/orb-view/scripts/server.js` | Builds the orb's state from session metadata and transcripts; serves the page and `/api/state`. Node only, no dependencies |
 | `skills/orb-view/scripts/ring.js` | Decides which ring each connector belongs to, where it sits and which icon it gets |
+| `skills/orb-view/scripts/mcp.js` | The `ollo_view` and `ollo_show` tools, started by Claude Code with the plugin (`.mcp.json`). Node only, no dependencies |
 | `skills/orb-view/scripts/public/` | The page: the orb, the session picker, the event log and the icons; polls once a second |
 | `skills/orb-view/SKILL.md` | How Claude starts the view and what each signal means |
 | `skills/orchestrator/SKILL.md` | How the core session coordinates: hand work to nested sessions, brief them, check their reports |
@@ -83,4 +96,5 @@ Run it without the plugin: `node skills/orb-view/scripts/server.js`.
 - An open permission prompt cannot be seen; approvals show in the log after you make them.
 - Calls shorter than the one-second poll may finish before their strand is drawn.
 - Connectors come from what the session really has: remote connectors and their tools from the session's metadata, local and plugin servers from Claude Code's own config (names only), and anything else once a call uses it. A local server whose name is not a known service counts as "this Mac".
+- Shown images stay on this Mac unless `ORB_IMAGES_LAN=1`, and only images in the session's working folder or Claude's temp folders, outside hidden folders, can be shown.
 - The network link has no login: anyone on the same Wi-Fi who opens it sees the orb. Text that looks like a password, key or token is blanked, but titles, file names and messages are not.
