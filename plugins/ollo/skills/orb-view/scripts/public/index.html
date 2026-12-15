@@ -316,10 +316,16 @@ let BOOT0=performance.now();const RIM=new Map();
 /* Requests from sessions (ollo_view, ollo_show, an image a session sent the person). Each acts once, and only if it was made after this page
    opened. The view answers only to the session at the core or above it (the server sends no others), and never within a moment of the person's
    own touch: their hand wins. A faint line by the view buttons says who moved it. */
-const PINS=new Map(),RQ={seen:new Set(),since:0,hand:0};
+const PINS=new Map(),RQ={seen:new Set(),since:0,hand:-1e9,q:[],next:0,tm:0},RQ_GAP=3000,RQ_HAND=2500,RQ_MAX=4,RQ_KEEP=3;
 addEventListener('pointerdown',()=>{RQ.hand=performance.now()},true);addEventListener('wheel',()=>{RQ.hand=performance.now()},{capture:true,passive:true});addEventListener('keydown',()=>{RQ.hand=performance.now()},true);
-function takeRequests(s){if(!RQ.since)RQ.since=s.now-3000;for(const x of s.requests||[]){if(RQ.seen.has(x.id))continue;RQ.seen.add(x.id);if(x.ts<RQ.since)continue;
-    if(x.kind==='show')doShow(x);else if(x.kind==='view'&&performance.now()-RQ.hand>2500)doView(x)}}
+/* requests queue up and play in order, about 3 s apart (the first at once), so each one is seen; a touch holds the queue for 2.5 s; a long queue skips ahead to its newest few */
+function takeRequests(s){if(!RQ.since)RQ.since=s.now-recv;/* when this page opened, on the server's clock */for(const x of s.requests||[]){if(RQ.seen.has(x.id))continue;RQ.seen.add(x.id);if(x.ts<RQ.since)continue;
+    if(x.kind==='show'||x.kind==='view')RQ.q.push(x)}
+  if(RQ.q.length>RQ_MAX)RQ.q=RQ.q.slice(-RQ_KEEP);playRequests()}
+function playRequests(){clearTimeout(RQ.tm);RQ.tm=0;if(!RQ.q.length)return;const n=performance.now(),at=Math.max(RQ.next,RQ.hand+RQ_HAND);
+  if(n<at){RQ.tm=setTimeout(playRequests,at-n+20);return}
+  const x=RQ.q.shift();RQ.next=n+RQ_GAP;try{x.kind==='show'?doShow(x):doView(x)}catch(_){}
+  if(RQ.q.length)RQ.tm=setTimeout(playRequests,RQ_GAP+20)}
 function who(x){if(x.agent==='core')return S.core&&S.core.name||'this session';if(x.agent==='above'){const tr=S.trail||[];return tr.length>1?tr[tr.length-2].title:'the session above'}const a=(S.agents||[]).find(a=>a.id===x.agent);return a?a.name:'a session'}
 function cue(text){const el=$('cue');if(!el)return;el.textContent=text;el.classList.remove('on');void el.offsetWidth;el.classList.add('on')}
 function doView(x){const by=who(x);
@@ -331,7 +337,7 @@ function doView(x){const by=who(x);
   else if(x.do==='up'){if((S.trail||[]).length>1){cue('up · '+by);exitChild()}}
   else if(x.do==='top'){const tr=S.trail||[];if(tr.length>1){const top=tr[0].id;cue('top · '+by);history.replaceState({root:top},'',urlFor(top));goUp(top,false)}}
   else if(x.do==='layers'){for(const k of x.off||[])if(LK.includes(k))OFF.add(k);for(const k of x.on||[])if(LK.includes(k))OFF.delete(k);if(typeof renderLp==='function'&&!$('lp').hidden)renderLp();cue('layers · '+by);wake()}
-  else if(x.do==='log'){isM?setSheet(x.open?'half':'closed'):setLog(!!x.open);cue((x.open?'log open':'log closed')+' · '+by)}}
+  else if(x.do==='log'){setLog(!!x.open);/* the log button's own path */cue((x.open?'log open':'log closed')+' · '+by)}}
 function doShow(x){const img=new Image();const ar={t0:performance.now()+400,show:x,img,hold:1000*Math.min(120,Math.max(0,+x.seconds||15))};/* seconds held at the front: the request's, else 15 */img.onload=()=>{ar.t0=performance.now();ARR.set('show:'+x.id+':'+ar.t0,ar);wake()};img.onerror=()=>{};img.src='/api/shown/'+x.images[0]}
 const ARR=new Map(),ARR_SHOW=1500,ARR_LAND=2900;
 const flick=(i,t)=>{const x=Math.sin((Math.floor(t*22)+i*7.3)*12.9898)*43758.5453;return x-Math.floor(x)};
@@ -1116,10 +1122,11 @@ $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 $('agF').onchange=e=>{agentF=e.target.value;renderLog()};
 $('pill').onclick=()=>{agentF='all';renderLog()};
 $('fBtn').onclick=()=>{const fb=$('fbox');fb.hidden=!fb.hidden;$('fBtn').setAttribute('aria-pressed',String(!fb.hidden))};
-function setSheet(s){sheet=s;sheetLive=null;app.classList.toggle('log',s!=='closed');$('termBtn').setAttribute('aria-pressed',String(s!=='closed'));requestAnimationFrame(layout);if(s!=='closed')rows.scrollTop=rows.scrollHeight}
-function setLog(o){if(isM){setSheet(o?'half':'closed');return}logOpen=o;app.classList.toggle('log',o);$('termBtn').setAttribute('aria-pressed',String(o));if(o)rows.scrollTop=rows.scrollHeight;setTimeout(layout,RM?0:20);setTimeout(layout,320)}
-$('termBtn').addEventListener('click',()=>isM?setSheet(sheet==='closed'?'half':'closed'):setLog(!logOpen));
-$('tClose').addEventListener('click',()=>isM?setSheet('closed'):setLog(false));
+/* one state for the log in both layouts: logOpen is true exactly when the sheet is not closed, so a change made in the phone layout holds when the window grows back */
+function setSheet(s){sheet=s;logOpen=s!=='closed';sheetLive=null;app.classList.toggle('log',s!=='closed');$('termBtn').setAttribute('aria-pressed',String(s!=='closed'));requestAnimationFrame(layout);if(s!=='closed')rows.scrollTop=rows.scrollHeight}
+function setLog(o){if(isM){setSheet(o?(sheet==='closed'?'half':sheet):'closed');return}logOpen=o;sheet=o?(sheet==='closed'?'half':sheet):'closed';app.classList.toggle('log',o);$('termBtn').setAttribute('aria-pressed',String(o));if(o)rows.scrollTop=rows.scrollHeight;setTimeout(layout,RM?0:20);setTimeout(layout,320)}
+$('termBtn').addEventListener('click',()=>setLog(!logOpen));
+$('tClose').addEventListener('click',()=>setLog(false));
 {const hd=$('handle');let y0=null,h0=0,moved=0,last=0;
   const det=()=>[26,Math.round(innerHeight*.5),Math.round(innerHeight*.88)];
   const live=h=>{if(isM){sheetLive=clamp(h,26,innerHeight*.88);app.style.setProperty('--sh',sheetLive+'px')}else app.style.setProperty('--dh',clamp(h,140,innerHeight*.7)+'px');layout()};
@@ -1158,15 +1165,14 @@ document.addEventListener('pointerdown',e=>{if(!$('lp').hidden&&!e.target.closes
 
 // ---------- start: fit, everything closed unless the URL asks ----------
 layout();
-if(isM){sheet=logOpen?'half':'closed';app.classList.toggle('log',sheet!=='closed');$('termBtn').setAttribute('aria-pressed',String(sheet!=='closed'))}
-else{app.classList.toggle('log',logOpen);$('termBtn').setAttribute('aria-pressed',String(logOpen))}
+sheet=logOpen?'half':'closed';app.classList.toggle('log',logOpen);$('termBtn').setAttribute('aria-pressed',String(logOpen));
 layout();renderLog();
 if(Q.has('log')||Q.has('layers'))history.replaceState(history.state,'',urlFor(root));
 addEventListener('resize',()=>{layout();settle()});
 requestAnimationFrame(()=>requestAnimationFrame(()=>app.classList.remove('init')));
 poll();wake();
 // test hooks for automated checks only, inert unless ?test=1
-if(TEST)window.__ollo={state:()=>({z:+cam.z.toFixed(2),x:+cam.x.toFixed(3),y:+cam.y.toFixed(3),tilt:+tilt.toFixed(2),root,tap:tapLbl,labels:[...LB.values()].map(d=>d.textContent),markers:[...MK.keys()],off:[...OFF],sheet,logOpen,anim:ANIM,dead:+deadA.toFixed(2)}),
+if(TEST)window.__ollo={state:()=>({z:+cam.z.toFixed(2),x:+cam.x.toFixed(3),y:+cam.y.toFixed(3),tilt:+tilt.toFixed(2),root,tap:tapLbl,labels:[...LB.values()].map(d=>d.textContent),markers:[...MK.keys()],off:[...OFF],sheet,logOpen,rq:RQ.q.length,anim:ANIM,dead:+deadA.toFixed(2)}),
   at:t=>{const h=POS.get(t);return h?[Math.round(h.x),Math.round(h.y)]:null},exact:t=>{const h=POS.get(t);return h?[h.x,h.y]:null},targets:()=>[...POS.keys()],
   cam:(z,x,y)=>{cam={z,x,y};wake()},tap:(x,y)=>{onTap(x,y,performance.now()+1e4);wake()},row:i=>rowTap(i),tilt:t=>tiltTo(t,t?-.35:0)};
 })();
