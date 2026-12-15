@@ -338,7 +338,7 @@ function doView(x){const by=who(x);
   else if(x.do==='top'){const tr=S.trail||[];if(tr.length>1){const top=tr[0].id;cue('top · '+by);history.replaceState({root:top},'',urlFor(top));goUp(top,false)}}
   else if(x.do==='layers'){for(const k of x.off||[])if(LK.includes(k))OFF.add(k);for(const k of x.on||[])if(LK.includes(k))OFF.delete(k);if(typeof renderLp==='function'&&!$('lp').hidden)renderLp();cue('layers · '+by);wake()}
   else if(x.do==='log'){setLog(!!x.open);/* the log button's own path */cue((x.open?'log open':'log closed')+' · '+by)}}
-function doShow(x){const img=new Image();const ar={t0:performance.now()+400,show:x,img,hold:1000*Math.min(120,Math.max(0,+x.seconds||15))};/* seconds held at the front: the request's, else 15 */img.onload=()=>{ar.t0=performance.now();ARR.set('show:'+x.id+':'+ar.t0,ar);wake()};img.onerror=()=>{};img.src='/api/shown/'+x.images[0]}
+function doShow(x){const img=new Image();const ar={t0:performance.now()+400,show:x,img,hold:1000*Math.min(120,Math.max(0,+x.seconds||15))};/* seconds held in its slot beside the orb: the request's, else 15 */img.onload=()=>{ar.t0=performance.now();ar.slot=takeSlot(ar.t0);ARR.set('show:'+x.id+':'+ar.t0,ar);wake()};img.onerror=()=>{};img.src='/api/shown/'+x.images[0]}
 const ARR=new Map(),ARR_SHOW=1500,ARR_LAND=2900;
 const flick=(i,t)=>{const x=Math.sin((Math.floor(t*22)+i*7.3)*12.9898)*43758.5453;return x-Math.floor(x)};
 function rimOf(p,now,i){const n=performance.now();let g=RIM.get(p.id);
@@ -804,7 +804,44 @@ function drawPorts(now){
     if(p.id==='files')drawFiles(p,now)}
   icons.sort((x,y)=>x[0]-y[0]);for(const[,...q]of icons)drawIcon(...q);// after every arc, the far side first, so a nearer icon stands in front
 }
-function drawArrivals(){const n=performance.now();for(const[id,ar]of ARR){if(ar.hold&&RQ.hand>ar.t0+400&&n-ar.t0<ARR_SHOW+ar.hold)ar.hold=Math.max(0,n-ar.t0-ARR_SHOW);/* a touch sends it on */const AS=ARR_SHOW+(ar.hold||0),AL=ARR_LAND+(ar.hold||0);const skn=ar.skill,sg=skn&&SKA.get(skn),shw=ar.show,sp0=shw&&shw.port&&PORTS.get(shw.port),core=!!(skn||(shw&&!sp0)),p=shw?(sp0?{...sp0,name:shw.title,icon:'image'}:{name:shw.title,icon:'image'}):skn?(sg&&sg.ac!=null?{name:skn,icon:'spark'}:null):PORTS.get(id),u=(n-ar.t0)/AL;if(!p||u>1.6){if(skn&&!sg)ARR.delete(id);if(u>1.6)ARR.delete(id);continue}if(u>=1)continue;ANIM=true;
+/* shown images take slots beside the orb, in this order: right, bottom-right, bottom-left, top-left; a fifth takes the oldest's slot and sends that one on */
+const RX=1.48;/* just past the time ring, the orb's outermost */
+const SLOT_D=[[1,0],[1,1],[-1,1],[-1,-1]];
+function takeSlot(n){const live=[...ARR.values()].filter(a=>a.show&&a.slot!=null&&n-a.t0<ARR_SHOW+a.hold);let i=[0,1,2,3].find(k=>!live.some(a=>a.slot===k));
+  if(i==null){const o=live.sort((a,b)=>a.t0-b.t0)[0];i=o.slot;o.hold=Math.max(0,n-o.t0-ARR_SHOW)}return i}
+function slotAt(i){const c=P(0,0),ext=(dx,dy,r)=>{let m=0;for(let j=0;j<36;j++){const g=j/36*TAU,q=P(Math.cos(g)*r,Math.sin(g)*r);m=Math.max(m,(q[0]-c[0])*dx+(q[1]-c[1])*dy)}return m};
+  const L=V.x+14,R=V.x+V.w-14,T=V.y+58,B=V.y+V.h-58,fits=q=>q.x-q.h>=L&&q.x+q.h<=R&&q.y-q.h>=T&&q.y+q.h<=B,h0=clamp(Math.min(V.w,V.h)*.11,34,92);
+  /* one layout for all four, the first that fits them all: out along each slot's direction just past the outer ring; else down the sides, stacked */
+  const out=k=>{const[sx,sy]=SLOT_D[k],dl=Math.hypot(sx,sy),dx=sx/dl,dy=sy/dl,g=ext(dx,dy,RX)+h0*(Math.abs(dx)+Math.abs(dy))+16;return{x:c[0]+dx*g,y:c[1]+dy*g,h:h0}};
+  const side=k=>{const[sx,sy]=SLOT_D[k];return{x:c[0]+sx*(ext(sx,0,RX)+h0+18),y:clamp(c[1]+(sy||-1)*(h0+18),T+h0,B-h0),h:h0}};
+  for(const f of[out,side])if([0,1,2,3].every(k=>fits(f(k))))return f(i);
+  /* a narrow screen: smaller, tucked into the corners (right takes the top right); never over the core */
+  const cr=ext(1,0,.34),cx=[1,1,-1,-1][i],cy=[-1,1,1,-1][i];let h=clamp(Math.min(V.w,V.h)*.085,24,h0),x=0,y=0;
+  for(let k=0;k<8;k++){x=cx>0?R-h:L+h;y=cy>0?B-h:T+h;const nx=clamp(c[0],x-h,x+h),ny=clamp(c[1],y-h,y+h);if(Math.hypot(nx-c[0],ny-c[1])>cr+8)break;h*=.88}return{x,y,h}}
+/* where the one who showed it is: the core, a helper's satellite or a moon; "above" is the top edge; a pin brought back has no one */
+function shownBy(ag){if(ag==null)return null;if(ag==='above')return[V.x+V.w/2,V.y+6];const d=ag!=='core'&&AG.get(ag);return d&&d.pos?P(...d.pos):P(0,0)}
+function drawShown(id,ar,n){if(ar.hold&&RQ.hand>ar.t0+400&&n-ar.t0<ARR_SHOW+ar.hold)ar.hold=Math.max(0,n-ar.t0-ARR_SHOW);/* a touch sends it on */
+  const AS=ARR_SHOW+ar.hold,AL=ARR_LAND+ar.hold,u=(n-ar.t0)/AL;if(u>=1){ARR.delete(id);return}ANIM=true;
+  const shw=ar.show,sp0=shw.port&&PORTS.get(shw.port),t=tint,ms=n-ar.t0,fl=clamp((ms-AS)/(AL-AS)),e=fl<.5?2*fl*fl:1-(-2*fl+2)**2/2,ea=k=>1-(1-k)**3;
+  const pr=sp0?rimR(sp0):.3,a1=sp0?sp0.angle*D:Math.PI/2-yaw,near=Math.sin(a1+yaw),R1=sp0?pr+(pr<1?.12:.15)+.04*Math.max(0,near)*tilt:pr,z1=sp0?.34*pr*((1-near)/2)**1.3*tilt:0,d=P(Math.cos(a1)*R1,Math.sin(a1)*R1,z1);
+  const sl=slotAt(ar.slot||0),x=lerp(sl.x,d[0],e),y=lerp(sl.y,d[1],e),h=lerp(sl.h,ICS*PC.k*.9,e),box=1-e,inA=clamp(ms/250);
+  ctx.globalCompositeOperation='source-over';const ga=ctx.globalAlpha;ctx.globalAlpha=ga*.9*inA*box;ctx.fillStyle='rgb(17,11,5)';ctx.fillRect(x-h,y-h,2*h,2*h);ctx.globalAlpha=ga;ctx.globalCompositeOperation='lighter';
+  /* the stem: a fine dotted line from the square to whoever showed it, following them; it goes as the image settles */
+  const by=shownBy(shw.agent),sa=(RM?1:ea(clamp((ms-650)/500)))*(1-clamp(e/.4))*inA;
+  if(by&&sa>.01){const dx=by[0]-x,dy=by[1]-y,m=Math.max(Math.abs(dx),Math.abs(dy))||1,bx=x+dx/m*h,bY=y+dy/m*h,dl=Math.hypot(by[0]-bx,by[1]-bY)||1,cut=Math.min(dl*.5,shw.agent==='core'?.16*PC.k:10),k=RM?1:ea(clamp((ms-650)/700)),ex=lerp(bx,by[0]-(by[0]-bx)/dl*cut,k),ey=lerp(bY,by[1]-(by[1]-bY)/dl*cut,k);
+    sp([[bx,bY],[ex,ey]],t,.42*sa,1,[2,4],.3,0)}
+  /* in: a short hair line strikes across at its height, the four sides shoot in clockwise, then the image is revealed down behind a scan line */
+  if(!RM&&ms<520){const k=ms/520,hd=lerp(x-5*h,x+5*h,ea(Math.min(1,k*1.6))),tl2=hd-2.5*h*(1-k);sp([[tl2,y],[hd,y]],t,.7*(1-k)**1.5,1,null,.5)}
+  const C4=[[x-h,y-h],[x+h,y-h],[x+h,y+h],[x-h,y+h]],ES=[];
+  for(let q=0;q<4;q++){const A=C4[q],B=C4[(q+1)%4],k=RM?1:ea(clamp((ms-180-q*70)/300)),dx=(B[0]-A[0])/(2*h),dy=(B[1]-A[1])/(2*h),ov=h*.6*(1-k),st=[A[0]-dx*ov,A[1]-dy*ov],en=[st[0]+dx*(2*h+ov)*k,st[1]+dy*(2*h+ov)*k];if(k>0)ES.push([st,en])}
+  if(box>.02)spm(ES,t,.55*box,1,null,.3);
+  const ck=RM?1:clamp((ms-520)/160),cs=1-clamp((e-.55)/.45);if(ck>0&&cs>.02){const ct=[];for(const[cx,cy]of C4){const sx=cx<x?1:-1,sy=cy<y?1:-1,L=h*.28;ct.push([[cx+sx*L,cy],[cx,cy],[cx,cy+sy*L]])}spm(ct,t,Math.min(1,.5+.4*ck)*cs*inA,1.5,null,.4)}
+  const sk=RM?1:clamp((ms-560)/900),im=ar.img;if(im&&im.complete&&im.naturalWidth&&sk>0){const fa=1-clamp((e-.7)/.3),m=h*.88,k2=Math.min(2*m/im.naturalWidth,2*m/im.naturalHeight),iw=im.naturalWidth*k2,ih=im.naturalHeight*k2,sy=y-h+2*h*ea(sk);
+    ctx.save();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=fa;ctx.beginPath();ctx.rect(x-h,y-h,2*h,sy-(y-h));ctx.clip();ctx.drawImage(im,x-iw/2,y-ih/2,iw,ih);ctx.restore();ctx.globalCompositeOperation='lighter';
+    if(sk<1)sp([[x-h*1.1,sy],[x+h*1.1,sy]],t,.8,1.1,null,.5)}
+  /* its caption, small, below; gone as it settles */
+  if(ms>1100&&e<.3){const k=clamp((ms-1100)/250)*(1-clamp(e/.3)),nm=String(shw.title||'image');ctx.font=`500 ${Math.round(10*kk())}px system-ui,sans-serif`;ctx.textAlign='center';ctx.fillStyle=`rgba(${t},${.7*k})`;if(ctx.letterSpacing!==undefined)ctx.letterSpacing='.12em';ctx.fillText((nm.length>30?nm.slice(0,29)+'…':nm).toUpperCase(),x,y+h+14*kk());if(ctx.letterSpacing!==undefined)ctx.letterSpacing='0px';ctx.textAlign='start'}}
+function drawArrivals(){const n=performance.now();for(const[id,ar]of ARR){if(ar.show){drawShown(id,ar,n);continue}if(ar.hold&&RQ.hand>ar.t0+400&&n-ar.t0<ARR_SHOW+ar.hold)ar.hold=Math.max(0,n-ar.t0-ARR_SHOW);/* a touch sends it on */const AS=ARR_SHOW+(ar.hold||0),AL=ARR_LAND+(ar.hold||0);const skn=ar.skill,sg=skn&&SKA.get(skn),shw=ar.show,sp0=shw&&shw.port&&PORTS.get(shw.port),core=!!(skn||(shw&&!sp0)),p=shw?(sp0?{...sp0,name:shw.title,icon:'image'}:{name:shw.title,icon:'image'}):skn?(sg&&sg.ac!=null?{name:skn,icon:'spark'}:null):PORTS.get(id),u=(n-ar.t0)/AL;if(!p||u>1.6){if(skn&&!sg)ARR.delete(id);if(u>1.6)ARR.delete(id);continue}if(u>=1)continue;ANIM=true;
   const t=tint,sh=Math.min(1,(n-ar.t0)/ARR_SHOW),fl=clamp((n-ar.t0-AS)/(AL-AS)),e=fl<.5?2*fl*fl:1-(-2*fl+2)**2/2,pr=skn?SKR:core?.3:rimR(p),a1=skn?sg.ac:core?Math.PI/2-yaw:p.angle*D,near=Math.sin(a1+yaw);
   const a0=Math.PI/2-yaw,da=wrapA(a1-a0),a=a0+da*e,R1=core?pr:pr+(pr<1?.12:.15)+.04*Math.max(0,near)*tilt,R=lerp(1.6*tilt,R1,e),z1=core?0:.34*pr*((1-near)/2)**1.3*tilt,z=lerp(.28*tilt,z1,e)+.25*Math.sin(Math.PI*e)*tilt;
   const c=P(Math.cos(a)*R,Math.sin(a)*R,z),s=ICS*PC.k*lerp(3.1+1.7*tilt,core?.7:1,e)*(shw?1.35:1),tl=tilt*e,inA=clamp(sh*3),al=inA*(sh<.3&&!RM?(flick(7,sh)<sh/.3?.95:.15):1);
