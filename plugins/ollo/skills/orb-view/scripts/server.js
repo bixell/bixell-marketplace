@@ -1,16 +1,20 @@
 // Ollo: a standalone, read-only local web app that draws Claude Code sessions as an agent orb.
 // The session sits at the core, its helpers orbit it, connectors sit on two rings: this Mac inside, the world outside.
 //
-// Reads (never writes):
+// Reads (never writes to any of it):
 //   - the desktop app's session metadata: ~/Library/Application Support/Claude/claude-code-sessions
 //   - each session's transcript tail:       ~/.claude/projects/<project>/<cliSessionId>.jsonl
 //   - each session's subagent transcripts:  ~/.claude/projects/<project>/<cliSessionId>/subagents/agent-*.jsonl (+ .meta.json)
 //   - MCP server NAMES only from Claude Code's config (~/.claude.json, .mcp.json, enabled plugins)
 //   - image files a session explicitly showed (ollo_show, or an image it sent the person), served to this Mac only unless ORB_IMAGES_LAN=1
 // Never reads api-request / api-request-blob / api-request-shape / data-flow-* rows: they hold full prompts.
+// Takes in (hands): view commands and hand tracking from a phone on the same Wi-Fi. They move the page's view and nothing else.
+// Writes two things, both its own, and nothing else: a PNG of the orb when a shot is asked for by hand, and one small file that remembers
+// whether hands control is switched on (see "Where Ollo saves" below).
 //
 // Config (env): PORT (default 4848), ORB_LAN=0 (this Mac only), ORB_ROOT_ID (session at the core),
-//   ORB_HIDE (comma-separated session ids never shown), ORB_IMAGES_LAN=1 (shown images also on the network link).
+//   ORB_HIDE (comma-separated session ids never shown), ORB_IMAGES_LAN=1 (shown images also on the network link),
+//   ORB_HANDS=0 (no hands control and no switch for it) or 1 (always on), ORB_DATA (the folder Ollo saves in).
 // Run: node server.js  → http://localhost:4848
 'use strict';
 const crypto = require('crypto');
@@ -1148,6 +1152,9 @@ function buildState(rootId, now) {
     }
   }
 
+  // ---------- a shot taken by hand shows beside the orb like any shown image; nobody in the tree showed it, so it has no stem ----------
+  for (const x of handsShots(trail[0].id, now)) requests.push({ id: 'shot:' + x.seq, ts: x.at, agent: null, kind: 'show', what: 'image', images: [x.image], title: 'Shot', from: null, seconds: 5, size: 'small', sent: false });
+
   // ---------- shown images settle at the tool that made them (else Files), as a pin that can be tapped to show again ----------
   for (const q of requests) {
     if (q.kind !== 'show') continue;
@@ -1245,6 +1252,601 @@ function allowedHost(host) {
   const name = os.hostname().toLowerCase().replace(/\.local$/, '');
   return lanIPs().includes(h) || h === name + '.local' || h === name;
 }
+// ---------- hands: a phone on the same Wi-Fi moves the view by hand, and what it sees of the hands can be read on this Mac ----------
+// An inbound, view-only control. A device (a phone or watch controller app) posts small commands for one root; the orb pages open on that root hear
+// them on an event stream and move their own view, exactly as the person's hand on the page would. It also posts what it sees of the person's
+// hands and face, and the latest of that can be read from this Mac only (thisMac says exactly what counts). Nothing here reaches a session, a transcript or Claude, and no
+// command names a file or a program. Two things are ever written, both Ollo's own: a PNG of the orb when a shot is asked for, taken and sent
+// by a page open on this Mac, and one small file that remembers whether hands control is switched on.
+// Links, frames and the last commands live in memory and are gone when Ollo stops, and at once when hands control is switched off.
+// There is no login: whatever is on the same Wi-Fi can do what the phone can. So a label, a frame or a command is never taken for the
+// person's own word, only for a move of the view, and what a device may not do (supply a picture, flip the switch) is refused by where the
+// request comes from, never by what it says of itself.
+//
+// Ollo runs as the app, from its own checkout, and as a published plugin, from a folder that every update replaces and for people who have
+// no phone app. The two copies of this file differ in the default port and in this one line, true in the app and false in the plugin. In the
+// plugin, hands control stays off until it is switched on from this Mac's own page, shots go to the per-user folder, and a request that
+// comes in while it is off is never mentioned on the page.
+const LOCAL_APP = false;
+// Where Ollo saves. Its own per-user folder is ~/Library/Application Support/Ollo; ORB_DATA names another. Shots go in shots/ there, and
+// whether hands control is switched on goes in hands-<app or plugin>-<port>.json, so two Ollos on one Mac each keep their own answer.
+// The app, run from its own checkout, keeps its shots where they have always been, in shots/ beside this file, unless ORB_DATA is set.
+const DATA = process.env.ORB_DATA ? path.resolve(process.env.ORB_DATA) : path.join(HOME, 'Library/Application Support/Ollo');
+const SHOTS = { dir: LOCAL_APP && !process.env.ORB_DATA ? path.join(__dirname, 'shots') : path.join(DATA, 'shots') };   // tests point it at a temp folder
+const SAVED = { file: path.join(DATA, `hands-${LOCAL_APP ? 'app' : 'plugin'}-${PORT}.json`) };
+// Hands control is on or off. ORB_HANDS=0 fixes it off and ORB_HANDS=1 fixes it on, and then there is no switch. Otherwise the switch on
+// this Mac's own page decides, at once and with no restart, and what it last said is remembered. Until it is used the default stands: on
+// in the app, off in the published copy.
+const HANDS = { fixed: process.env.ORB_HANDS === '0' ? 'off' : process.env.ORB_HANDS === '1' ? 'on' : null, on: false, atStart: null };   // atStart: only when the switch's answer could not be saved, what the next start will come up as
+const HANDS_DEFAULT = LOCAL_APP ? 'on' : 'off';
+function savedHands() {
+  try {
+    const st = fs.statSync(SAVED.file);
+    if (!st.isFile() || st.size > 200) return null;
+    const v = JSON.parse(fs.readFileSync(SAVED.file, 'utf8'));
+    return isObj(v) && (v.hands === 'on' || v.hands === 'off') ? v.hands : null;
+  } catch { return null; }
+}
+HANDS.on = (HANDS.fixed || savedHands() || HANDS_DEFAULT) === 'on';
+let VERSION = '1.0.0'; try { VERSION = String(require('./package.json').version || VERSION); } catch {}
+const HANDS_DO = ['2d', '3d', 'flip', 'dive', 'up', 'top', 'layers', 'log', 'zoom', 'shot', 'spin'];   // what a device can ask for, besides hello and bye
+const HANDS_LINK = 6000;          // a hello, or any command, keeps its device linked to that root this long
+const HANDS_IDLE = 15_000;        // a root nobody has been linked to for this long has no event stream
+const HANDS_ACTIVE = 120_000;     // "active": something in the tree was written this recently
+const HANDS_BODY = 8 * 1024, FRAME_BODY = 16 * 1024, SHOT_BODY = 8 * 1024 * 1024;
+const HANDS_PER_S = 60, FRAMES_PER_S = 15;
+const HANDS_DEDUPE = 10_000;      // a command id seen again within this is answered and ignored
+const HANDS_EVENTS = 50;          // commands kept per root
+const HANDS_REPLAY = 2000;        // a page that opens its stream hears the commands of the last moments, so none is lost between link and stream
+const VIEWER_MS = 5000;           // a page counts as open on a root this long after its last poll
+const SHOT_WINDOW = 5000, SHOT_GAP = 2000, SHOT_KEEP = 50;
+const SHOT_YOUNG = 24 * 3600_000; // a shot is never deleted to make room before it is a day old: with 50 that young in the folder, a new one is refused
+const SHOT_FULL = 'no shot: 50 shots from the last day are kept on the Mac, and none is deleted before it is a day old';
+const SHOT_BUDGET = 20, SHOT_BUDGET_MS = 10 * 60_000;   // at most this many shots in any ten minutes, whoever asks
+const SHOT_NAME = /^ollo-\d{8}-\d{6}(-\d+)?\.png$/;
+const STREAMS_ROOT = 12, STREAMS_ALL = 48;                // event streams: for one root, and in all
+const STREAMS_ADDR = 4, STREAMS_AWAY_ROOT = 8, STREAMS_AWAY_ALL = 32;   // from one address that is not this Mac, and from all of those together: the rest stay free for pages on this Mac
+const STREAM_CAP = 64 * 1024;     // a stream with more than this waiting unsent is not being read, and is dropped
+const ASK_QUIET = 10 * 60_000, ASK_SHOWN = 10_000;   // while hands control is off: asking that goes on counts once, until it has been quiet this long; a page hears of it this long
+
+const hands = new Map();          // top session id -> { links, linkedUntil, frame, frameAt, events, subs, viewers, shot, shotAt, shots, at }; subs: stream -> { addr, mac }
+const handsRate = new Map(), frameRate = new Map(), frameGate = new Map(), handsIds = new Map();
+const switchRate = new Map();     // the switch's limit is its own: the table that devices fill can never hold it up
+let handsSeq = Date.now(), handsTimer = null, shotSaved = 0, shotsBusy = 0;
+const shotTimes = [];             // when the last shots were asked for
+const handsAsked = { n: 0, at: -1e15, known: false };   // while off, in the app only: when a hands endpoint was last asked for from outside this Mac, which run of asking that is, and whether the person knows of it already
+const sendJson = (res, code, obj, extra) => { try { res.writeHead(code, { ...SECURITY, 'content-type': 'application/json', 'cache-control': 'no-store', ...(extra || {}) }); res.end(JSON.stringify(obj)); } catch { /* the client went away */ } };
+const fail = (res, code, error, extra) => sendJson(res, code, { ok: false, error }, extra);
+const CLOSE = { connection: 'close' };
+const addrOf = req => (req && req.socket && req.socket.remoteAddress) || '';
+// "This Mac": the request came over loopback and carries none of the headers a proxy adds. That is all it means. A reverse proxy or an HTTP
+// tunnel on this Mac makes outside requests arrive over loopback, and most say so in one of these headers, so those are not taken for local.
+// A plain TCP forward set up on this Mac (ssh -L or -R, socat) adds no header: what comes through it counts as this Mac. So does every
+// program on this Mac, whoever runs it: another account, a sandboxed app, a container that reaches the host's loopback.
+const PASSED_ON = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'forwarded', 'via', 'cf-connecting-ip', 'true-client-ip'];
+const thisMac = req => isLoopback(addrOf(req)) && !(req.headers && PASSED_ON.some(h => req.headers[h] != null));
+// A browser also says what kind of request it makes (Sec-Fetch-Site) on what it sends to localhost. One made by a page of another site, or
+// of another server on this Mac, says so even where it names no Origin (an image tag, a no-cors fetch). The phone app and command-line tools
+// send no such header, and neither does a browser on plain HTTP to a Wi-Fi address: there a page can send a GET and read nothing back.
+const otherSite = req => { const v = req.headers && req.headers['sec-fetch-site']; return v != null && v !== 'same-origin' && v !== 'none'; };
+// Ollo's own page, open in a browser on this Mac: local as above, addressed to this Mac by a loopback name, and sent by a page of that very
+// origin. A browser always says where a POST comes from, so a request with no Origin is not a page. This keeps out devices on the Wi-Fi and
+// the pages of other sites. It does not keep out what counts as this Mac: any program on it, or a client behind a plain TCP forward, can
+// name localhost in Host and Origin and be taken for the page.
+function ownPage(req) {
+  if (!thisMac(req) || otherSite(req)) return false;
+  const host = String((req.headers && req.headers.host) || '').toLowerCase(), o = req.headers && req.headers.origin;
+  return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) && typeof o === 'string' && o.toLowerCase() === 'http://' + host;
+}
+const isNum = v => typeof v === 'number' && isFinite(v);
+const unit = v => Math.min(1, Math.max(0, v));
+const SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter() : null;
+const chars = s => { if (s.length <= 40) return s.length; let n = 0; if (SEG) for (const _ of SEG.segment(s.slice(0, 2000))) n++; else n = [...s].length; return n; };   // as a person counts them
+// Text a device sent is shown on the page and can be read by tools on this Mac: it carries no control characters and no marks that reorder text.
+const plain = s => String(s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ');
+const LABEL_BYTES = 200;          // a label or a command id is short on the wire too, so nothing kept or sent on for a device is ever long
+const fitsLabel = s => chars(s) <= 40 && Buffer.byteLength(s) <= LABEL_BYTES;
+// A device's own name for itself: one line, no control characters, at most 40 characters and 200 bytes. It is text from outside, so it is redacted like the rest.
+function labelOf(v) {
+  if (typeof v !== 'string' || v.length > 2000) return '';
+  const s = redact(plain(v).replace(/\s+/g, ' ').trim());
+  return s && fitsLabel(s) ? s : '';
+}
+function handsFor(top, now) {
+  let h = hands.get(top);
+  if (!h) hands.set(top, h = { links: new Map(), linkedUntil: 0, frame: null, frameAt: 0, events: [], subs: new Map(), viewers: new Map(), shot: null, shotAt: 0, shots: [] });
+  h.at = now; return h;
+}
+// The devices linked to a root, in the order they linked: each one whose 6 seconds have not run out. A phone and a watch can hold one root
+// together; each has its own link, so one leaving does not unlink the other.
+function handsDevices(h, now) {
+  const out = [];
+  for (const [d, l] of h.links) { if (l.until <= now) h.links.delete(d); else out.push([d, l.since]); }
+  return out.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)).map(x => x[0]);
+}
+// The one of them heard from most recently.
+function handsLinked(h, now) {
+  let best = null, at = -1;
+  for (const [d, l] of h.links) { if (l.until <= now) { h.links.delete(d); continue; } if (l.at >= at) { best = d; at = l.at; } }
+  return best;
+}
+function handsLink(h, device, now) {
+  const was = h.links.get(device), since = was && was.until > now ? was.since : now;   // when this unbroken link began
+  h.links.delete(device);
+  if (h.links.size >= 8) h.links.delete(h.links.keys().next().value);
+  h.links.set(device, { at: now, until: now + HANDS_LINK, since });
+  h.linkedUntil = now + HANDS_LINK;
+}
+// The pages open on a root right now: each polled /api/state for that tree in the last 5 s. With mac, only those on this Mac.
+function handsViewers(top, now, mac) {
+  const h = hands.get(top); let n = 0;
+  if (h) for (const [k, at] of h.viewers) { if (now - at > 60_000) h.viewers.delete(k); else if (now - at <= VIEWER_MS && (!mac || k[0] === 'm')) n++; }
+  return n;
+}
+// True while this key has made fewer than perSec requests in the last second; a request that passes is counted.
+function underRate(map, key, perSec, now) {
+  let a = map.get(key);
+  if (!a) {
+    if (map.size > 400) for (const [k, v] of map) if (!v.length || now - v[v.length - 1] >= 1000) map.delete(k);
+    if (map.size > 4000) return false;
+    map.set(key, a = []);
+  }
+  while (a.length && (now - a[0] >= 1000 || a[0] > now)) a.shift();
+  if (a.length >= perSec) return false;
+  a.push(now); return true;
+}
+// Frames are let in evenly, 15 a second, so a phone that sends more keeps one steady, fresh frame (not a full half second, then nothing).
+// A sender that was quiet for a moment (the network bunches packets) may catch up by up to three at once; there are never more than 15 in
+// any one second.
+function frameOk(key, now) {
+  let g = frameGate.get(key);
+  if (!g) {
+    if (frameGate.size > 400) for (const [k, v] of frameGate) if (now - v.at >= 5000 || v.at > now) frameGate.delete(k);
+    if (frameGate.size > 4000) return false;
+    frameGate.set(key, g = { n: 1, at: now });
+  }
+  g.n = Math.min(3, g.n + Math.max(0, now - g.at) * FRAMES_PER_S / 1000); g.at = now;
+  if (g.n < 0.9) return false;                                    // a frame may come a few ms early
+  if (!underRate(frameRate, key, FRAMES_PER_S, now)) { g.n = Math.min(g.n, 1); return false; }   // held at the limit: it has saved up nothing to catch up with
+  g.n -= 1; return true;
+}
+function seenBefore(key, now) {
+  for (const [k, at] of handsIds) { if (now - at < HANDS_DEDUPE && at <= now) break; handsIds.delete(k); }
+  if (handsIds.has(key)) return true;
+  if (handsIds.size >= 20_000) handsIds.delete(handsIds.keys().next().value);   // bounded whatever is sent: the oldest id goes first
+  handsIds.set(key, now); return false;
+}
+
+// The sessions a device can pick from: the same list the page offers, read from session metadata only (cached by mtime) plus the glasses
+// sessions as last listed for a page. No transcript is opened here: a transcript is only asked when it was last written, to tell which
+// trees are moving, because the desktop app's own "last activity" lags by a whole turn. Kept for 2 seconds.
+let handsIdx = { at: -1e15, byId: new Map(), topOf: id => id, roots: [] };
+const handsMiss = new Map();      // a transcript that is not there is not looked for again for a while
+function writtenAt(m, now) {
+  const cli = m.cliSessionId || m.lastAssistantCliSessionId;
+  if (!cli) return 0;
+  let f = transcriptCache.get(cli);
+  if (!f) {
+    if (handsMiss.get(cli) > now) return 0;
+    f = findTranscript(cli);
+    if (!f) { if (handsMiss.size > 2000) handsMiss.clear(); handsMiss.set(cli, now + 30_000); return 0; }
+  }
+  const st = statOf(f);
+  return st ? Math.min(now, st.mtimeMs) : 0;
+}
+function handsIndex(now, fresh) {
+  if (!fresh && Math.abs(now - handsIdx.at) < 2000) return handsIdx;
+  const desk = allMetas();
+  const known = new Set(); for (const m of desk) { if (m.cliSessionId) known.add(m.cliSessionId); if (m.lastAssistantCliSessionId) known.add(m.lastAssistantCliSessionId); }
+  const metas = desk.concat(sdkList.metas.filter(m => !known.has(m.cliSessionId)));
+  const byId = new Map(metas.map(m => [m.sessionId, m])), tops = new Map();
+  // the session at the top of the tree an id belongs to: the first entry of the trail /api/state gives for it
+  const topOf = id => {
+    if (tops.has(id)) return tops.get(id);
+    const seen = new Set(); let t = id;
+    for (let x = byId.get(id), g = 0; x && g < 32; g++) { t = x.sessionId; seen.add(t); const up = x.spawnedFrom && x.spawnedFrom.sessionId; x = up && up !== t && !HIDDEN.has(up) && !seen.has(up) ? byId.get(up) : null; }
+    tops.set(id, t); return t;
+  };
+  const last = new Map();         // top id -> when anything in its tree last moved
+  const live = m => !m.isArchived && !HIDDEN.has(m.sessionId);
+  for (const m of metas) if (live(m)) { const t = topOf(m.sessionId); last.set(t, Math.max(last.get(t) || 0, num(m.lastActivityAt))); }
+  // exactly the sessions the page offers in its own list (see buildState): the device picks from what the person can see
+  const listed = new Set(metas.filter(m => live(m) && !m.spawnedFrom && now - num(m.lastActivityAt) < ROOT_LIST_WINDOW)
+    .sort((a, b) => num(b.lastActivityAt) - num(a.lastActivityAt)).slice(0, 30).map(m => m.sessionId));
+  for (const m of metas) if (live(m) && now - num(m.lastActivityAt) < DAY) { const t = topOf(m.sessionId); if (listed.has(t)) last.set(t, Math.max(last.get(t) || 0, writtenAt(m, now))); }
+  const roots = [...listed].map(id => { const m = byId.get(id); return { id, title: redact(m.title || personName(m)), last: Math.round(last.get(id) || 0) }; })   // a whole number of ms: file times carry fractions
+    .sort((a, b) => b.last - a.last || (a.id < b.id ? -1 : 1)).slice(0, 30);
+  for (const [top, h] of hands) if (now - h.at > 30 * 60_000 && !h.subs.size) hands.delete(top);
+  return handsIdx = { at: now, byId, topOf, roots };
+}
+// The tree a root id belongs to, as its top session id; null when there is no such session. A helper's id ("<session>/<key>") counts as its session.
+function handsTop(id, now) {
+  if (typeof id !== 'string' || !id || id.length > 300) return null;
+  const sid = id.split('/')[0];
+  let ix = handsIndex(now);
+  if (!ix.byId.has(sid) && Math.abs(now - ix.at) > 250) ix = handsIndex(now, true);   // a session that has only just started
+  if (!ix.byId.has(sid) || HIDDEN.has(sid)) return null;
+  return ix.topOf(sid);
+}
+// What /api/state adds for the page: is a device linked to the tree it shows, is hands control on, is this page on this Mac (so it may send
+// a shot), and may it use the switch; and, for a page that may, what the next start will come up as when the switch's answer could not be
+// saved. The poll also counts the page as open on that tree. A page's own id is kept apart from the ids of pages elsewhere, and those go
+// first when the list is full, so nothing on the Wi-Fi can make a page on this Mac look closed.
+function handsInState(s, tab, req, now = Date.now()) {
+  if (!s || !s.root || HANDS.fixed === 'off') return;
+  const mac = thisMac(req), can = mac && !HANDS.fixed;
+  if (!HANDS.on) {
+    s.hands = { linked: false, device: null, devices: [], on: false, mac, can };
+    if (can && HANDS.atStart) s.hands.atStart = HANDS.atStart;
+    if (LOCAL_APP && can && !handsAsked.known && handsAsked.n && now - handsAsked.at < ASK_SHOWN && now >= handsAsked.at) s.hands.asked = handsAsked.n;   // hands control was asked for: the page says so once
+    return;
+  }
+  const top = s.trail && s.trail[0] ? s.trail[0].id : s.root, h = handsFor(top, now);
+  const key = (mac ? 'm:' : 'n:') + (typeof tab === 'string' && /^[\w-]{1,24}$/.test(tab) ? tab : 'from:' + addrOf(req));
+  h.viewers.delete(key); h.viewers.set(key, now);
+  if (h.viewers.size > 64) { let out = null; for (const k of h.viewers.keys()) if (k[0] === 'n') { out = k; break; } h.viewers.delete(out == null ? h.viewers.keys().next().value : out); }
+  const device = handsLinked(h, now);
+  s.hands = { linked: device != null, device, devices: handsDevices(h, now), on: true, mac, can };
+  if (can && HANDS.atStart) s.hands.atStart = HANDS.atStart;
+}
+// Shots taken by hand in the last minutes, for the tree a state is built for: each is shown like any shown image.
+function handsShots(top, now) {
+  const h = HANDS.on ? hands.get(top) : null;
+  if (!h || !h.shots.length) return [];
+  h.shots = h.shots.filter(x => now - x.at < DIRECT_WINDOW);
+  for (const x of h.shots) SHOWN.set(x.image, x.file);
+  return h.shots;
+}
+
+// One command, checked: { do, ...its own arguments }, or { err } in plain words. Anything else in the body is dropped.
+function handsCommand(b) {
+  const d = b.do;
+  if (typeof d !== 'string' || !(d === 'hello' || d === 'bye' || HANDS_DO.includes(d))) return { err: 'unknown command' };
+  const c = { do: d };
+  if (d === 'dive' && b.target != null) {
+    const t = typeof b.target === 'string' && b.target.length <= 200 ? clip(plain(b.target), 80) : '';
+    if (!t) return { err: 'dive target is a helper\'s id or name, next or prev' };
+    c.target = t;
+  }
+  if ((d === 'layers' || d === 'log') && b.on != null) {
+    if (typeof b.on !== 'boolean') return { err: 'on is true or false' };
+    c.on = b.on;
+  }
+  if (d === 'zoom') {
+    if (b.by != null && b.to != null) return { err: 'zoom takes by or to, not both' };
+    if (b.by != null) { if (!isNum(b.by) || b.by <= 0) return { err: 'zoom by is a number above 0' }; c.by = Math.min(1.25, Math.max(0.8, b.by)); }
+    else if (b.to != null) { if (b.to !== 1) return { err: 'zoom to takes 1' }; c.to = 1; }
+    else return { err: 'zoom needs by or to' };
+  }
+  if (d === 'spin') {                                              // a turn about the orb's own axis, in radians; positive is counter-clockwise as seen in 2D
+    if (b.by != null && b.to != null) return { err: 'spin takes by or to, not both' };
+    if (b.by != null) { if (!isNum(b.by)) return { err: 'spin by is a number of radians' }; c.by = Math.min(0.5, Math.max(-0.5, b.by)) || 0; }
+    else if (b.to != null) { if (b.to !== 0) return { err: 'spin to takes 0' }; c.to = 0; }
+    else return { err: 'spin needs by or to' };
+  }
+  return c;
+}
+function handsDrop(h, res) {
+  h.subs.delete(res);
+  try { if (typeof res.destroy === 'function') res.destroy(); else res.end(); } catch { /* it is gone already */ }
+}
+// One piece of text to one stream; false when the stream was let go. What a reader has not taken waits in memory, so a reader that has
+// stopped (a tab asleep, a device that only holds the line open) is dropped once more than STREAM_CAP waits for it: no stream can grow.
+function handsWrite(h, res, text) {
+  try { res.write(text); } catch { handsDrop(h, res); return false; }
+  if (res.writableLength > STREAM_CAP) { handsDrop(h, res); return false; }
+  return true;
+}
+function handsSay(h, ev) {
+  const line = `id: ${ev.seq}\ndata: ${JSON.stringify({ seq: ev.seq, ...ev.e })}\n\n`;
+  for (const res of [...h.subs.keys()]) handsWrite(h, res, line);
+}
+// At most 20 shots in any ten minutes, whoever asks.
+function shotBudget(now) {
+  while (shotTimes.length && (now - shotTimes[0] >= SHOT_BUDGET_MS || shotTimes[0] > now)) shotTimes.shift();
+  if (shotTimes.length >= SHOT_BUDGET) return false;
+  shotTimes.push(now); return true;
+}
+function handsPost(req, res, b) {
+  const now = Date.now(), addr = addrOf(req), device = labelOf(b.device);
+  if (!device) return fail(res, 400, 'device is a label of at most 40 characters');
+  // per address first, so one sender cannot fill the table with made-up device names; then 60 a second for each device
+  if (!underRate(handsRate, addr + '|', HANDS_PER_S * 4, now) || !underRate(handsRate, addr + '|' + device, HANDS_PER_S, now)) return fail(res, 429, 'slow down');
+  if (typeof b.root !== 'string' || !b.root) return fail(res, 400, 'missing root');
+  if (typeof b.id !== 'string' || !b.id || b.id.length > 2000 || !fitsLabel(b.id)) return fail(res, 400, 'id is a string of at most 40 characters, new for each command');
+  const c = handsCommand(b);
+  if (c.err) return fail(res, 400, c.err);
+  const top = handsTop(b.root, now);
+  if (!top) return fail(res, 404, 'no such root');
+  if (seenBefore(device + '|' + b.id, now)) return sendJson(res, 200, { ok: true });
+  const h = handsFor(top, now);
+  if (c.do === 'bye') { h.links.delete(device); return sendJson(res, 200, { ok: true }); }
+  handsLink(h, device, now);       // whoever sends a command is there, hello or not
+  if (c.do === 'hello') return sendJson(res, 200, { ok: true });
+  if (c.do === 'shot') {
+    // the picture is taken by a page open on this Mac and is never asked of a device: with no such page, nothing is saved, and the device is told so
+    if (!handsViewers(top, now, true)) return fail(res, 409, 'no shot: this session is not open in a page on the Mac itself, at localhost');
+    if (now - h.shotAt < SHOT_GAP && now >= h.shotAt) return sendJson(res, 200, { ok: true });   // at most one shot every 2 s
+    if (!shotBudget(now)) return fail(res, 429, 'too many shots, wait a few minutes');
+    if (shotsKept(now).young >= SHOT_KEEP) return fail(res, 409, SHOT_FULL);   // the folder is full of shots from the last day, and none of those is deleted
+    h.shotAt = now;
+  }
+  const { do: name, ...args } = c, ev = { seq: ++handsSeq, e: { t: now, do: name, device, ...args } };
+  if (name === 'shot') h.shot = { seq: ev.seq, at: now, done: false };
+  h.events.push(ev); cap(h.events, HANDS_EVENTS);
+  handsSay(h, ev);
+  sendJson(res, 200, { ok: true });
+}
+
+// One frame of what the phone sees, checked: types must be right, numbers are held to their range, unknown keys and joints are dropped.
+const JOINTS = ['wrist', 'thumbCMC', 'thumbMP', 'thumbIP', 'thumbTip', ...['index', 'middle', 'ring', 'little'].flatMap(f => ['MCP', 'PIP', 'DIP', 'Tip'].map(j => f + j))];
+const SIDES = new Set(['left', 'right', 'unknown']), POSES = new Set(['open', 'fist', 'point', 'two', 'three', 'pinch', 'thumb', 'none']), PHASES = new Set(['arming', 'fired', 'moving']);
+const FACE = [['yaw', Math.PI], ['pitch', Math.PI], ['roll', Math.PI], ['mouthOpen', 1], ['smile', 1], ['browRaise', 1], ['eyesClosed', 1]];   // angles within ±π, the rest 0..1
+function handsFrameOf(b) {
+  if (!isNum(b.t) || b.t < 0) return { err: 't is the phone\'s clock in ms' };
+  if (!Array.isArray(b.hands) || b.hands.length > 2) return { err: 'hands is a list of at most 2 hands' };
+  const list = [];
+  for (const x of b.hands) {
+    if (!isObj(x)) return { err: 'a hand is an object' };
+    if (!SIDES.has(x.side)) return { err: 'side is left, right or unknown' };
+    if (!POSES.has(x.pose)) return { err: 'pose is one of ' + [...POSES].join(', ') };
+    if (!isNum(x.confidence)) return { err: 'confidence is a number from 0 to 1' };
+    if (x.points != null && !isObj(x.points)) return { err: 'points is an object of joints' };
+    const points = {};
+    if (x.points) for (const k of JOINTS) {
+      const p = Object.prototype.hasOwnProperty.call(x.points, k) ? x.points[k] : null;
+      if (p == null) continue;
+      if (!Array.isArray(p) || p.length !== 2 || !isNum(p[0]) || !isNum(p[1])) return { err: k + ' is [x, y]' };
+      points[k] = [unit(p[0]), unit(p[1])];
+    }
+    list.push({ side: x.side, pose: x.pose, confidence: unit(x.confidence), points });
+  }
+  let face = null, gesture = null, voice = null;
+  if (b.face != null) {
+    if (!isObj(b.face)) return { err: 'face is an object or null' };
+    face = {};
+    for (const [k, max] of FACE) { const v = b.face[k]; if (v == null) continue; if (!isNum(v)) return { err: 'face.' + k + ' is a number' }; face[k] = max === 1 ? unit(v) : Math.max(-max, Math.min(max, v)); }
+  }
+  if (b.gesture != null) {
+    const g = b.gesture;
+    if (!isObj(g) || typeof g.name !== 'string' || !PHASES.has(g.phase) || (g.progress != null && !isNum(g.progress))) return { err: 'gesture is { name, phase: arming, fired or moving, progress: 0 to 1 } or null' };
+    gesture = { name: clip(plain(g.name.slice(0, 2000)), 40), phase: g.phase, progress: g.progress == null ? null : unit(g.progress) };
+  }
+  if (b.voice != null) {
+    if (typeof b.voice !== 'string') return { err: 'voice is the recognized words or null' };
+    voice = clip(plain(b.voice.slice(0, 2000)), 200) || null;
+  }
+  return { frame: { t: b.t, hands: list, face, gesture, voice } };
+}
+function handsFramePost(req, res, b) {
+  const now = Date.now(), device = labelOf(b.device);
+  if (!device) return fail(res, 400, 'device is a label of at most 40 characters');
+  if (typeof b.root !== 'string' || !b.root) return fail(res, 400, 'missing root');
+  const f = handsFrameOf(b);
+  if (f.err) return fail(res, 400, f.err);
+  const top = handsTop(b.root, now);
+  if (!top) return fail(res, 404, 'no such root');
+  const addr = addrOf(req);
+  if (underRate(frameRate, addr + '|', FRAMES_PER_S * 8, now) && frameOk(addr + '|' + device, now)) { const h = handsFor(top, now); h.frame = { root: top, device, ...f.frame }; h.frameAt = now; }   // past 15 a second the extras are dropped
+  sendJson(res, 200, { ok: true });
+}
+// The latest frame and the last commands for one root: only for tools and sessions on this Mac.
+function handsRead(req, res, url) {
+  if (!thisMac(req)) return fail(res, 403, 'only from this Mac');
+  const now = Date.now(), root = url.searchParams.get('root');
+  if (!root) return fail(res, 400, 'missing root');
+  const top = handsTop(root, now);
+  if (!top) return fail(res, 404, 'no such root');
+  const h = hands.get(top), device = h ? handsLinked(h, now) : null;
+  sendJson(res, 200, { linked: device != null, device, devices: h ? handsDevices(h, now) : [], age: h && h.frame ? Math.max(0, now - h.frameAt) : null, frame: h ? h.frame : null, events: h ? h.events.map(x => x.e) : [] });
+}
+// The event stream a page opens while a device is linked to the root it shows. Each command is one message; a comment every few seconds
+// keeps the line open. A root nobody is linked to has no stream (204, which also tells the browser not to try again), so a quiet tab holds
+// no connection: browsers allow only a handful per host, and the polls need them.
+function handsTick() {
+  const now = Date.now(); let n = 0;
+  for (const h of hands.values()) {
+    const over = now > h.linkedUntil + HANDS_IDLE;
+    for (const res of [...h.subs.keys()]) { if (!over) handsWrite(h, res, ': \n\n'); else { h.subs.delete(res); try { res.end(); } catch { /* it is gone already */ } } }
+    n += h.subs.size;
+  }
+  if (!n && handsTimer) { clearInterval(handsTimer); handsTimer = null; }
+}
+// Streams are few, so they are shared out: a root has 12 and Ollo 48 in all, and of those an address that is not this Mac may hold 4, and
+// all such addresses together 8 of a root's and 32 of them all. So no device can take every stream, and a page on this Mac always finds one.
+function handsStream(req, res, url) {
+  const now = Date.now(), top = handsTop(url.searchParams.get('root'), now);
+  if (!top) return fail(res, 404, 'no such root');
+  const h = handsFor(top, now);
+  if (now > h.linkedUntil + HANDS_IDLE) return send(res, 204, 'text/plain', '');
+  const addr = addrOf(req), mac = thisMac(req);
+  let all = 0, away = 0, awayHere = 0, mine = 0;
+  for (const x of hands.values()) for (const v of x.subs.values()) { all++; if (!v.mac) { away++; if (x === h) awayHere++; if (v.addr === addr) mine++; } }
+  if (h.subs.size >= STREAMS_ROOT || all >= STREAMS_ALL || (!mac && (mine >= STREAMS_ADDR || awayHere >= STREAMS_AWAY_ROOT || away >= STREAMS_AWAY_ALL))) return fail(res, 503, 'too many streams');
+  // what the page heard last: it says so when it opens the stream, and the browser says so again (Last-Event-ID) when it reconnects by itself
+  const after = Math.max(Number(url.searchParams.get('after')) || 0, Number(req.headers && req.headers['last-event-id']) || 0);
+  try {
+    res.writeHead(200, { ...SECURITY, 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+    res.write('retry: 1500\n\n');
+  } catch { return; }
+  h.subs.set(res, { addr, mac });
+  if (typeof res.on === 'function') res.on('close', () => h.subs.delete(res));
+  // what was asked in the moments before this stream opened: all of it for a page that says what it last heard, else the last 2 seconds
+  for (const ev of h.events) if (after ? ev.seq > after && now - ev.e.t < 5000 : now - ev.e.t < HANDS_REPLAY) { if (!handsWrite(h, res, `id: ${ev.seq}\ndata: ${JSON.stringify({ seq: ev.seq, ...ev.e })}\n\n`)) return; }
+  if (!handsTimer) { handsTimer = setInterval(handsTick, 5000); if (handsTimer.unref) handsTimer.unref(); }
+}
+
+// A shot: a page that hears the command turns its canvas into a PNG and sends it here. Only what counts as Ollo's own page on this Mac may
+// (see ownPage): a device on the Wi-Fi cannot supply the picture. One is taken only when a shot command for that root came in the last
+// 5 seconds, only the first for that command, only a real PNG of at most 8 MB, and at most one every 2 seconds.
+// It is saved as ollo-<date>-<time>.png in the shots folder (see "Where Ollo saves"). 50 are kept: past that the oldest go, but never one
+// younger than a day. With 50 that young in the folder there is no room, and a new shot is refused in plain words instead.
+const PNG_HEAD = Buffer.from('89504e470d0a1a0a', 'hex'), PNG_END = Buffer.from('0000000049454e44ae426082', 'hex');
+function isPng(b) {
+  if (!Buffer.isBuffer(b) || b.length < 57 || !b.subarray(0, 8).equals(PNG_HEAD) || b.toString('latin1', 12, 16) !== 'IHDR' || !b.subarray(b.length - 12).equals(PNG_END)) return false;
+  const w = b.readUInt32BE(16), hgt = b.readUInt32BE(20);
+  return w > 0 && hgt > 0 && w <= 16384 && hgt <= 16384;
+}
+// A file of Ollo's own is written under a name nothing else has, then moved into place: whole or not at all, for this person only, and
+// never through a link left in the way (a name that is taken is cleared first, and the write refuses one that is still there).
+function writeNew(part, data) {
+  try { fs.unlinkSync(part); } catch { /* nothing was left there */ }
+  fs.writeFileSync(part, data, { mode: 0o600, flag: 'wx' });
+}
+// The shots in the folder, newest first, and how many of them are younger than a day. Only files named as Ollo names its shots count.
+function shotsKept(now) {
+  const dir = SHOTS.dir;
+  const mine = safeDir(dir).filter(f => SHOT_NAME.test(f)).map(f => ({ f, st: statOf(path.join(dir, f)) })).filter(x => x.st && x.st.isFile())
+    .sort((a, b) => b.st.mtimeMs - a.st.mtimeMs || (a.f < b.f ? 1 : -1));
+  return { mine, young: mine.filter(x => now - x.st.mtimeMs < SHOT_YOUNG).length };
+}
+function saveShot(buf, now) {
+  try {
+    const dir = SHOTS.dir, d = new Date(now), p2 = n => String(n).padStart(2, '0');
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const stem = `ollo-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+    let name = stem + '.png';
+    for (let i = 2; i < 100 && fs.existsSync(path.join(dir, name)); i++) name = `${stem}-${i}.png`;
+    const file = path.join(dir, name), part = path.join(dir, '.' + name + '.part');
+    writeNew(part, buf);
+    fs.renameSync(part, file);
+    for (const x of shotsKept(now).mine.slice(SHOT_KEEP)) if (now - x.st.mtimeMs >= SHOT_YOUNG) { try { fs.unlinkSync(path.join(dir, x.f)); } catch { /* it stays */ } }
+    return file;
+  } catch (e) {
+    console.error('ollo could not save a shot:', e && e.code ? e.code : 'error');
+    return null;
+  }
+}
+function handsShotPost(req, res, url) {
+  if (!ownPage(req)) return fail(res, 403, 'a shot is sent by Ollo\'s own page on this Mac', CLOSE);   // before a byte of it is read
+  const top = handsTop(url.searchParams.get('root'), Date.now()), seq = Number(url.searchParams.get('shot')) || 0;
+  const waiting = () => { const h = top && hands.get(top), s = h && h.shot; const n = Date.now(); return s && s.seq === seq && !s.done && n - s.at <= SHOT_WINDOW && n >= s.at ? s : null; };
+  if (!/^image\/png\s*(;|$)/i.test(String((req.headers && req.headers['content-type']) || ''))) return fail(res, 415, 'send image/png', CLOSE);
+  if (!top) return fail(res, 404, 'no such root', CLOSE);
+  if (!waiting()) return fail(res, 409, 'no shot is waiting for this', CLOSE);
+  if (shotsBusy >= 3) return fail(res, 503, 'busy', CLOSE);
+  shotsBusy++;
+  readBody(req, SHOT_BODY, (err, buf) => {
+    shotsBusy--;
+    if (err) return err === 'big' ? fail(res, 413, 'a shot is at most 8 MB', CLOSE) : undefined;
+    const s = waiting(), now = Date.now();
+    if (!s) return fail(res, 409, 'no shot is waiting for this');
+    if (!isPng(buf)) return fail(res, 400, 'not a PNG');
+    if (now - shotSaved < SHOT_GAP && now >= shotSaved) return fail(res, 429, 'slow down');
+    if (shotsKept(now).young >= SHOT_KEEP) return fail(res, 409, SHOT_FULL);
+    s.done = true; shotSaved = now;
+    const file = saveShot(buf, now);
+    if (!file) return fail(res, 500, 'could not save the shot');
+    const st = statOf(file), image = crypto.createHash('sha1').update(file + ':' + (st ? st.mtimeMs : now)).digest('hex').slice(0, 16), h = hands.get(top);
+    if (SHOWN.size > 200) SHOWN.delete(SHOWN.keys().next().value);
+    SHOWN.set(image, file);
+    if (h) { h.shots.push({ seq, at: now, image, file }); cap(h.shots, 4); }
+    sendJson(res, 200, { ok: true, file: path.basename(file) });
+  });
+}
+
+// A request body of at most max bytes, in one piece: cb('big') past that, cb('gone') when the sender left, else cb(null, bytes). Called once.
+function readBody(req, max, cb) {
+  let n = 0, done = false; const parts = [];
+  const fin = (e, b) => { if (done) return; done = true; parts.length = 0; cb(e, b); };
+  if (Number(req.headers && req.headers['content-length']) > max) return fin('big');
+  if (!req || typeof req.on !== 'function') return fin('gone');
+  req.on('data', c => { if (done) return; if (typeof c === 'string') c = Buffer.from(c); n += c.length; if (n > max) fin('big'); else parts.push(c); });
+  req.on('end', () => { if (!done) { const b = Buffer.concat(parts, n); fin(null, b); } });
+  req.on('aborted', () => fin('gone'));
+  req.on('close', () => fin('gone'));
+}
+function readJson(req, res, max, cb) {
+  if (!/^application\/json\s*(;|$)/i.test(String((req.headers && req.headers['content-type']) || ''))) return fail(res, 415, 'send application/json', CLOSE);
+  readBody(req, max, (err, buf) => {
+    if (err) return err === 'big' ? fail(res, 413, 'too big', CLOSE) : undefined;
+    let b = null;
+    try { b = JSON.parse(buf.toString('utf8')); } catch { return fail(res, 400, 'not JSON'); }
+    if (!isObj(b)) return fail(res, 400, 'send a JSON object');
+    try { cb(b); } catch (e) { console.error('ollo hands failed:', e && e.message ? String(e.message).slice(0, 120) : 'error'); fail(res, 500, 'error'); }
+  });
+}
+// A browser says where a request came from; a page of another site is refused whatever it sends. The phone app sends no Origin at all.
+// There are no CORS headers on these endpoints either, and JSON (or PNG) must be declared, so another site's page cannot post to them.
+function ownOrigin(req) {
+  const o = req.headers && req.headers.origin;
+  if (otherSite(req)) return false;
+  if (o == null || o === '') return true;
+  try { const at = new URL(String(o)).host; return allowedHost(at) && at === String((req.headers && req.headers.host) || '').toLowerCase(); } catch { return false; }   // this very address and port, not merely this Mac
+}
+// The switch. Off lets every device go on the spot: links, frames, commands and streams are dropped. The answer is kept in memory and
+// written to Ollo's own folder, so it holds across restarts and updates; true when it was written. When it could not be written, the
+// answer saved before is removed, so that the default applies at the next start and never an old answer nobody would expect; what that
+// start will come up as is kept in HANDS.atStart, and the page says so when it is not what was just chosen.
+function handsSwitch(on) {
+  HANDS.on = !!on;
+  if (HANDS.on) { handsAsked.at = -1e15; handsAsked.known = false; }   // whatever asked while it was off is over
+  else {
+    const now = Date.now(); let linked = false;
+    for (const h of hands.values()) { if (handsLinked(h, now) != null) linked = true; for (const res of h.subs.keys()) { try { res.end(); } catch { /* it is gone already */ } } }
+    hands.clear();
+    if (linked) { handsAsked.at = now; handsAsked.known = true; }   // a device that was linked goes on asking: no news to the person who has just switched it off
+  }
+  let saved = false;
+  try {
+    fs.mkdirSync(path.dirname(SAVED.file), { recursive: true, mode: 0o700 });
+    const part = SAVED.file + '.part';
+    writeNew(part, JSON.stringify({ hands: HANDS.on ? 'on' : 'off' }) + '\n');
+    fs.renameSync(part, SAVED.file);
+    saved = true;
+  } catch (e) {
+    console.error('ollo could not save the hands switch:', e && e.code ? e.code : 'error');
+    try { fs.unlinkSync(SAVED.file); } catch { /* there was none, or it cannot be removed either */ }
+  }
+  HANDS.atStart = saved ? null : savedHands() || HANDS_DEFAULT;
+  return saved;
+}
+// POST /api/settings {"hands":"on"} or {"hands":"off"}: the switch on the page. It is taken from what counts as Ollo's own page on this Mac
+// (see ownPage), so not from a device on the Wi-Fi, a page of another site or this Mac's own Wi-Fi address. With ORB_HANDS set there is no
+// switch at all. Its limit is its own, so no flood of devices can hold it up.
+function settingsRoute(req, res) {
+  if (HANDS.fixed) return send(res, 404, 'text/plain', 'Not found');
+  if (req.method !== 'POST') return send(res, 405, 'text/plain', '');
+  if (!ownPage(req)) return fail(res, 403, 'only from Ollo\'s own page on this Mac', CLOSE);
+  if (!underRate(switchRate, 'switch', 5, Date.now())) return fail(res, 429, 'slow down', CLOSE);
+  readJson(req, res, 1024, b => {
+    const keys = Object.keys(b);
+    if (keys.length !== 1 || keys[0] !== 'hands' || (b.hands !== 'on' && b.hands !== 'off')) return fail(res, 400, 'send {"hands":"on"} or {"hands":"off"}');
+    const saved = handsSwitch(b.hands === 'on');
+    sendJson(res, 200, { ok: true, hands: HANDS.on ? 'on' : 'off', saved, ...(saved ? {} : { atStart: HANDS.atStart }) });
+  });
+}
+// While hands control is off, in the app, a request for a hands endpoint from outside this Mac is noted, so a page on this Mac can say once
+// that hands control was asked for. It can be anything on the Wi-Fi, a web page that points an image at this address included, so the page
+// does not say who, and nothing that was sent is kept. The published copy, whose people have no phone app, notes and says nothing.
+function handsKnock(req, now) {
+  if (!LOCAL_APP || thisMac(req)) return;
+  if (now - handsAsked.at > ASK_QUIET || now < handsAsked.at) { handsAsked.n = now; handsAsked.known = false; }
+  handsAsked.at = now;
+}
+function handsRoute(req, res, url) {
+  if (HANDS.fixed === 'off') return send(res, 404, 'text/plain', 'Not found');
+  const p = url.pathname, m = req.method, get = m === 'GET' || m === 'HEAD';
+  if (!ownOrigin(req)) return fail(res, 403, 'not from another site', CLOSE);
+  const who = { ollo: true, version: VERSION, host: os.hostname().replace(/\.local$/i, '') };
+  if (!HANDS.on) {                                                 // switched off: a device learns that much and no more
+    handsKnock(req, Date.now());
+    return p === '/api/hands' && get ? sendJson(res, 200, { ...who, hands: 'off' }) : send(res, 404, 'text/plain', 'Not found');
+  }
+  if (p === '/api/hands') {
+    if (get) { const now = Date.now(), ix = handsIndex(now); return sendJson(res, 200, { ...who, hands: 'on', roots: ix.roots.map(r => ({ id: r.id, title: r.title, active: now - r.last < HANDS_ACTIVE, viewers: handsViewers(r.id, now), last: r.last })), do: HANDS_DO }); }
+    if (m === 'POST') return readJson(req, res, HANDS_BODY, b => handsPost(req, res, b));
+  } else if (p === '/api/hands/frame') {
+    if (get) return handsRead(req, res, url);
+    if (m === 'POST') return readJson(req, res, FRAME_BODY, b => handsFramePost(req, res, b));
+  } else if (p === '/api/hands/events') {
+    if (m === 'GET') return handsStream(req, res, url);
+  } else if (p === '/api/hands/shot') {
+    if (m === 'POST') return handsShotPost(req, res, url);
+  } else return send(res, 404, 'text/plain', 'Not found');
+  send(res, 405, 'text/plain', '');
+}
+
 // ---------- http ----------
 // Every answer, whatever its status: no outside origins, no sniffing, no referrer. The page is inline script and style plus /public/icons.js.
 const SECURITY = {
@@ -1269,19 +1871,64 @@ function send(res, code, type, body) {
 function sendFile(res, name, type) {
   fs.readFile(path.join(PUBLIC, name), (err, body) => err ? send(res, 404, 'text/plain', 'Not found') : send(res, 200, type, body));
 }
+// Connections are few and shared out, as streams are. Ollo holds NET.all at once. Addresses other than loopback hold NET.away of them
+// together and NET.addr each, and one past that is closed as it arrives, so nothing on the Wi-Fi can take them all.
+// Loopback is not this Mac's own page alone: a page of another site, open in a browser on this Mac, arrives that way too, and can open
+// connections by the hundred under names Ollo does not answer to, or open them and send nothing. So when all NET.all are taken, a new
+// connection is not turned away: it takes the place of the oldest one that has made no request Ollo accepts (one addressed to this Mac by
+// a name Ollo answers to, and not marked by its browser as another site's). A connection that has made one keeps its place. Only when
+// every one of them has is the new one closed. That keeps room for Ollo's own page, and for its switch above all, against the Wi-Fi and
+// against the pages of other sites; it is no limit on a program on this Mac that makes requests Ollo accepts on every connection.
+// A connection on which nothing moves for NET.stall (an answer nobody takes, a request that never comes) is dropped, at the latest
+// after twice that, so what waits for a reader that has stopped is let go. An event stream is written to every 5 seconds, so one that is
+// being read stays.
+// A browser and the phone app wait for an answer before they ask again on the same connection. One that sends request after request without
+// taking the answers would have them all waiting in memory, so with more than NET.queue of its answers outstanding it is dropped.
+const NET = { all: 160, away: 96, addr: 32, stall: 10_000, queue: 2 };
+const conns = new Map(), queued = new WeakMap(); let connsAway = 0;   // conns: address -> its open connections, for addresses other than loopback; queued: connection -> its answers outstanding
+const held = new Map(), asked = new WeakSet();   // held: every open connection, oldest first -> what gives its place back; asked: those that have made a request Ollo accepts
+function connGate(sock) {
+  const addr = (sock && sock.remoteAddress) || '', away = !isLoopback(addr), n = away ? conns.get(addr) || 0 : 0;
+  const drop = s => { try { s.destroy(); } catch { /* it is gone already */ } };
+  if (away && (n >= NET.addr || connsAway >= NET.away)) { drop(sock); return false; }
+  if (held.size >= NET.all) {
+    let old = null; for (const s of held.keys()) if (!asked.has(s)) { old = s; break; }
+    if (!old) { drop(sock); return false; }   // every one of them is in use
+    held.get(old)(); drop(old);
+  }
+  if (away) { conns.set(addr, n + 1); connsAway++; }
+  let mine = true;
+  const free = () => { if (!mine) return; mine = false; held.delete(sock); if (away) { const m = (conns.get(addr) || 1) - 1; if (m > 0) conns.set(addr, m); else conns.delete(addr); connsAway = Math.max(0, connsAway - 1); } };
+  held.set(sock, free); sock.once('close', free);
+  return true;
+}
+function tooQueued(req, res) {
+  const sock = req && req.socket;
+  if (!sock || typeof sock.destroy !== 'function' || !res || typeof res.once !== 'function') return false;
+  const n = (queued.get(sock) || 0) + 1;
+  if (n > NET.queue) { try { sock.destroy(); } catch { /* it is gone already */ } return true; }
+  queued.set(sock, n);
+  res.once('close', () => queued.set(sock, Math.max(0, (queued.get(sock) || 1) - 1)));
+  return false;
+}
 function handler(req, res) {
   try {
     if (req && typeof req.on === 'function') req.on('error', () => {});
     if (res && typeof res.on === 'function') res.on('error', () => {});
+    if (tooQueued(req, res)) return;
     // DNS-rebinding guard: answer only requests addressed to this Mac.
     if (!allowedHost(req.headers && req.headers.host)) return send(res, 403, 'text/plain', 'Forbidden');
-    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', '');
-    const raw = String(req.url);
+    if (req.socket && typeof req.socket === 'object' && !otherSite(req)) asked.add(req.socket);   // this connection is in use: it keeps its place when all are taken (see connGate)
+    const raw = String(req.url), takesPost = /^\/api\/(?:hands(?:[/?]|$)|settings(?:\?|$))/.test(raw);   // the hands endpoints and the switch also take POST; nothing else does
+    if (!takesPost && req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', '');
     if (raw.length > MAX_URL) return send(res, 414, 'text/plain', 'Too long');
     let url; try { url = new URL(raw, 'http://localhost'); } catch { return send(res, 400, 'text/plain', 'Bad request'); }
+    if (url.pathname === '/api/hands' || url.pathname.startsWith('/api/hands/')) return handsRoute(req, res, url);
+    if (url.pathname === '/api/settings') return settingsRoute(req, res);
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', '');
     if (url.pathname === '/api/state') {
       let body;
-      try { body = JSON.stringify(state(url.searchParams.get('root'))); }
+      try { const s = state(url.searchParams.get('root')); handsInState(s, url.searchParams.get('tab'), req); body = JSON.stringify(s); }
       catch (e) {
         console.error('ollo state failed:', e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : 'error');
         return send(res, 500, 'text/plain', 'Could not build the orb state; see the server console.');
@@ -1292,7 +1939,7 @@ function handler(req, res) {
     if (sm) {
       const fp = SHOWN.get(sm[1]);
       if (!fp) return send(res, 404, 'text/plain', 'Not found');
-      if (!IMAGES_LAN && !isLoopback(req.socket && req.socket.remoteAddress)) return send(res, 403, 'text/plain', 'Shown images stay on this Mac');
+      if (!IMAGES_LAN && !thisMac(req)) return send(res, 403, 'text/plain', 'Shown images stay on this Mac');
       const ext = path.extname(fp).slice(1).toLowerCase(), type = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[ext];
       return fs.readFile(fp, (err, body) => err ? send(res, 404, 'text/plain', 'Not found') : send(res, 200, type, body));
     }
@@ -1305,10 +1952,17 @@ function handler(req, res) {
   }
 }
 
-function serve() {
+// The server, with its limits, not yet listening.
+function newServer() {
   const server = http.createServer({ maxHeaderSize: 16 * 1024 }, handler);
   server.headersTimeout = 10_000; server.requestTimeout = 15_000; server.keepAliveTimeout = 5_000;
+  server.maxConnections = NET.all * 4; server.timeout = NET.stall;   // connGate keeps it to NET.all; this only bounds the moment between letting one go and its close
+  server.on('connection', connGate);
   server.on('clientError', (err, socket) => { try { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); } catch { try { socket.destroy(); } catch {} } });
+  return server;
+}
+function serve() {
+  const server = newServer();
   server.on('error', e => { console.error('ollo server error:', e && e.code ? e.code : 'error'); if (e && e.code === 'EADDRINUSE') process.exit(1); });
   // Nothing a request can do may end the process: log one short line and carry on.
   process.on('uncaughtException', e => console.error('ollo kept running after:', e && e.message ? String(e.message).slice(0, 120) : 'error'));
@@ -1319,10 +1973,13 @@ function serve() {
       const ip = lanIPs()[0];
       console.log(ip ? `Ollo on the network: http://${ip}:${PORT}` : 'Ollo on the network: no LAN address found');
       console.log('The network link shows session titles, tool names, file names and message text to anyone on the same Wi-Fi, so use ORB_LAN=0 on shared or public networks.');
+      if (HANDS.on) console.log(`Hands control is on: a phone on the same Wi-Fi can move the view and ask for a shot of the orb, saved in ${SHOTS.dir}. ${HANDS.fixed ? 'ORB_HANDS=1 keeps it on.' : 'Layers on this Mac\'s own page switches it off; ORB_HANDS=0 removes it.'}`);
+      else if (!HANDS.fixed) console.log(`Hands control is off: no phone can move the view. Layers on this Mac's own page (http://localhost:${PORT}) switches it on.`);
     }
+    if (HANDS.on) setImmediate(() => { try { handsIndex(Date.now()); } catch { /* the first GET /api/hands reads the list instead */ } });   // so that one is quick too
   });
   return server;
 }
 if (require.main === module) serve();
 
-module.exports = { callsignOf, callsignOfType, state, classify, applyPlan, allowedHost, lanIPs, parseTranscript, newParse, feed, assignPorts, contextWindow, modelTier, redact, handler, toolsOf, CONTEXT_WINDOWS };
+module.exports = { callsignOf, callsignOfType, state, classify, applyPlan, allowedHost, lanIPs, parseTranscript, newParse, feed, assignPorts, contextWindow, modelTier, redact, handler, toolsOf, CONTEXT_WINDOWS, SHOTS, SAVED, HANDS, LOCAL_APP, NET, connGate, newServer };

@@ -60,8 +60,13 @@ button,select,[role=separator]{cursor:pointer;touch-action:manipulation}
 .grp button:hover{color:var(--ink);background:#1d140a}
 .grp button[aria-pressed=true],.grp button[aria-expanded=true]{background:#3a2810;color:var(--amb)}
 .mode-plan .grp button[aria-pressed=true],.mode-plan .grp button[aria-expanded=true]{background:#2a2722;color:var(--sil)}
+/* hands: one still mark beside the view buttons while a phone is linked; it takes no room, so nothing shifts as it comes and goes */
+.hn{flex:none;width:0;height:48px;margin-left:-18px;position:relative;color:var(--amb);opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s linear .6s}
+.hn.on{opacity:.62;visibility:visible;transition:opacity .6s ease}
+.hn svg{position:absolute;left:30px;top:14px;width:20px;height:20px;overflow:visible}
+.mode-plan .hn{color:var(--sil)}
 /* layers: a popover on desktop, a short sheet on phones */
-.lp{position:absolute;z-index:7;background:#0d0804;border:1px solid var(--line);border-radius:12px;padding:8px;width:300px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.lp{position:absolute;z-index:7;background:#0d0804;border:1px solid var(--line);border-radius:12px;padding:8px;width:300px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-height:calc(100dvh - 100px);overflow-y:auto}
 .lp h2{font:600 12px/1.4 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8a755c;margin:2px 6px 6px}
 .lp ul{list-style:none;margin:0;padding:0}
 .lp li button{width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) 34px;align-items:center;gap:8px;min-height:40px;padding:2px 6px;background:none;border:0;border-radius:8px;color:var(--ink);font:14px system-ui,sans-serif;text-align:left}
@@ -75,6 +80,7 @@ button,select,[role=separator]{cursor:pointer;touch-action:manipulation}
 button[aria-checked=false] .sw{background:none;border-color:var(--line)}
 button[aria-checked=false] .sw::after{left:2px;background:#6f5b44}
 .lp p{margin:6px 6px 2px;font-size:12px;color:#8a755c}
+.lp ul.hsw{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
 /* the event log: a drawer over the orb, text only */
 .drawer{position:absolute;left:0;right:0;bottom:0;height:calc(var(--dh) + var(--sab));padding-bottom:var(--sab);transform:translateY(101%);transition:transform .3s ease,height .3s ease;background:#0a0603;border-top:1px solid var(--line);border-radius:12px 12px 0 0;display:flex;flex-direction:column;z-index:5;font:12.5px/1.6 var(--mono);color:#e9dcc6;visibility:hidden}
 .app.log .drawer{transform:none;visibility:visible}
@@ -117,6 +123,7 @@ button[aria-checked=false] .sw::after{left:2px;background:#6f5b44}
   .hdr{top:calc(var(--sat) + 6px);left:50%;right:auto}
   .bar{gap:12px}
   .grp button{width:52px;height:52px}
+  .hn{height:52px;margin-left:-12px}.hn svg{left:22px;top:16px}
   .drawer{visibility:visible;transform:none;height:calc(var(--sh,26px) + var(--sab))}
   .handle{height:26px}
   #rows li.ln{grid-template-columns:56px 52px minmax(0,64px) minmax(0,1fr);column-gap:8px;padding:6px 6px;font-size:12px}
@@ -128,6 +135,7 @@ button[aria-checked=false] .sw::after{left:2px;background:#6f5b44}
   .bar{left:auto;right:calc(var(--sar) + 10px);top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;flex-wrap:nowrap;gap:10px}
   .bar .grp{flex-direction:column}
   .grp button{width:48px;height:48px}
+  .hn{width:48px;height:0;margin:-10px 0 0}.hn svg{left:14px;top:20px}
   .app:not(.log) .drawer{visibility:hidden}
   .drawer{padding-right:calc(var(--sar) + 68px)}
 }
@@ -159,12 +167,14 @@ button[aria-checked=false] .sw::after{left:2px;background:#6f5b44}
       <button id="v3d" title="3D view (⌘3)" aria-keyshortcuts="Meta+3" aria-label="3D view" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="7" rx="8.5" ry="3"/><path d="M3.5 12c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3M3.5 17c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3"/></svg></button>
     </span>
     <span class="grp"><button id="layBtn" title="Layers" aria-label="Layers" aria-expanded="false" aria-controls="lp"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 3 8l9 4.5L21 8z"/><path d="M3 12l9 4.5 9-4.5M3 16l9 4.5 9-4.5"/></svg></button></span>
+    <span class="hn" id="hn" role="img" aria-label="Moved by hand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 8 16.5 4.3 10.5M12 21 9.2 11.4 7.6 4.2M12 21l.2-10.4.2-7.8M12 21l3-9.6 1.6-7M12 21l5.4-8 2.8-5.4"/></svg></span>
   </div>
 
   <div class="lp" id="lp" role="dialog" aria-label="Layers" hidden>
     <h2>Layers</h2>
     <ul id="lpList"></ul>
     <p>Waiting on you and errors always show.</p>
+    <ul class="hsw" id="hsw" hidden><li><button role="switch" id="hswB" aria-checked="false" aria-describedby="hswP"><svg class="smp" viewBox="-4 1 32 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 8 16.5 4.3 10.5M12 21 9.2 11.4 7.6 4.2M12 21l.2-10.4.2-7.8M12 21l3-9.6 1.6-7M12 21l5.4-8 2.8-5.4"/></svg><span>Hands control</span><span class="sw" aria-hidden="true"></span></button><p id="hswP">A phone on this Wi-Fi can move this view and take a shot of it.</p></li></ul>
   </div>
 
   <aside class="drawer" id="drawer" aria-label="Event log">
@@ -328,17 +338,92 @@ function playRequests(){clearTimeout(RQ.tm);RQ.tm=0;if(!RQ.q.length)return;const
   if(RQ.q.length)RQ.tm=setTimeout(playRequests,RQ_GAP+20)}
 function who(x){if(x.agent==='core')return S.core&&S.core.name||'this session';if(x.agent==='above'){const tr=S.trail||[];return tr.length>1?tr[tr.length-2].title:'the session above'}const a=(S.agents||[]).find(a=>a.id===x.agent);return a?a.name:'a session'}
 function cue(text){const el=$('cue');if(!el)return;el.textContent=text;el.classList.remove('on');void el.offsetWidth;el.classList.add('on')}
+/* a helper by its id, its call-sign letter, its name, or the start of its name */
+function findAgent(tg){const q=String(tg||'').trim(),ql=q.toLowerCase(),A=(S&&S.agents)||[];return A.find(a=>a.id===q)||(q.length===1&&A.find(a=>String(a.callsign||'').toLowerCase()===ql))||A.find(a=>String(a.name||'').toLowerCase()===ql)||A.find(a=>String(a.name||'').toLowerCase().startsWith(ql))}
+function goTop(){const tr=(S&&S.trail)||[];if(tr.length<2)return false;const top=tr[0].id;history.replaceState({root:top},'',urlFor(top));goUp(top,false);return true}
 function doView(x){const by=who(x);
   if(x.do==='3d'){tiltTo(1,-.35);cue('3D · '+by)}
   else if(x.do==='2d'){tiltTo(0,0);cue('2D · '+by)}
-  else if(x.do==='dive'){const q=String(x.target||'').trim(),ql=q.toLowerCase(),A=S.agents||[];
-    const a=A.find(a=>a.id===q)||(q.length===1&&A.find(a=>String(a.callsign||'').toLowerCase()===ql))||A.find(a=>String(a.name||'').toLowerCase()===ql)||A.find(a=>String(a.name||'').toLowerCase().startsWith(ql));
-    if(a&&AG.has(a.id)){cue('into '+a.name+' · '+by);enterChild(a.id)}}
+  else if(x.do==='dive'){const a=findAgent(x.target);if(a&&AG.has(a.id)){cue('into '+a.name+' · '+by);enterChild(a.id)}}
   else if(x.do==='up'){if((S.trail||[]).length>1){cue('up · '+by);exitChild()}}
-  else if(x.do==='top'){const tr=S.trail||[];if(tr.length>1){const top=tr[0].id;cue('top · '+by);history.replaceState({root:top},'',urlFor(top));goUp(top,false)}}
+  else if(x.do==='top'){if(goTop())cue('top · '+by)}
   else if(x.do==='layers'){for(const k of x.off||[])if(LK.includes(k))OFF.add(k);for(const k of x.on||[])if(LK.includes(k))OFF.delete(k);if(typeof renderLp==='function'&&!$('lp').hidden)renderLp();cue('layers · '+by);wake()}
   else if(x.do==='log'){setLog(!!x.open);/* the log button's own path */cue((x.open?'log open':'log closed')+' · '+by)}}
 function doShow(x){const img=new Image();const ar={t0:performance.now()+400,show:x,img,hold:1000*Math.min(120,Math.max(0,+x.seconds||15))};/* seconds held in its slot beside the orb: the request's, else 15 */ar.size=x.size==='small'||x.size==='full'?x.size:'normal';img.onload=()=>{ar.t0=performance.now();ar.key='show:'+x.id+':'+ar.t0;if(ar.size==='full'){const pf=[...ARR.values()].filter(a=>a.show&&a.size==='full').pop();if(pf){ar.after=pf;ar.t0=Infinity}}else ar.slot=takeSlot(ar.t0);ARR.set(ar.key,ar);wake()};/* only one full at a time: a second waits until the first starts to settle */;img.onerror=()=>{};img.src='/api/shown/'+x.images[0]}
+/* Hands: a phone on the same Wi-Fi watches the person's hands and moves this view. Each state says whether a device is linked to the session at the
+   top of this tree; only while one is does the page hold the event stream open, so a quiet tab keeps no connection. A hands command is the person's
+   own hand: it acts at once, through the same code as the buttons and gestures here, and session requests wait 2.5 s after it, as after a touch. */
+const TAB=Math.random().toString(36).slice(2,10),HND={es:null,top:'',on:false,dev:'',devs:[],seq:0,zt:0,zs:1,zc:-1e9,yt:null,ys:0,yb:0,yq:0,yl:NaN,yc:-1e9,ya:null,wait:null,n:0,last:null,mac:false,ask:0,sb:false},BYH=' · by hand',SHOT_MAX=8*1024*1024,YAW3=-.35,HSW_P=$('hswP').textContent;/* YAW3: the 3D view's own angle, as its button sets it; HSW_P: what the switch's row says of itself */
+let YV=0,YP=0,YT=-1e9;/* how fast the yaw moved in the last frame, so a hand that takes it over mid-move does not stop it dead */
+addEventListener('pointerdown',()=>{HND.zt=0;handsLetGo()},true);addEventListener('wheel',()=>{HND.zt=0},{capture:true,passive:true});/* a touch takes the zoom and the turn over from the hand in the air */
+function handsSync(s){const h=s.hands,top=(s.trail&&s.trail[0]&&s.trail[0].id)||s.root||'',on=!!(h&&h.linked),devs=on?(Array.isArray(h.devices)&&h.devices.length?h.devices:[h.device]).filter(d=>typeof d==='string'&&d):[],dev=devs.join(' · '),el=$('hn');
+  if(on&&(!HND.on||dev!==HND.dev)){const t='Moved by hand'+(dev?' · '+dev:''),nu=devs.filter(d=>!HND.devs.includes(d));el.title=t;el.setAttribute('aria-label',t);if(nu.length||!HND.on)cue('hands'+(nu.length?' · '+nu.join(' · '):''))}/* one mark whoever is linked, a phone, a watch or both: it names them all, and each is said once, as it links */
+  HND.on=on;HND.dev=dev;HND.devs=devs;HND.mac=!!(h&&h.mac);el.classList.toggle('on',on);handsSw(h);
+  if(HND.es&&(!on||top!==HND.top||document.hidden))handsClose();HND.top=top;
+  if(on&&!HND.es&&!document.hidden)handsOpen();
+  if(HND.wait){const w=HND.wait;HND.wait=null;if(performance.now()-w.at<2000)setTimeout(()=>{if(S)try{handsDo(w.x)}catch(_){}},0)}}/* a command that landed between two levels acts once the new one is here */
+function handsOpen(){if(typeof EventSource!=='function')return;let es;try{es=new EventSource('/api/hands/events?root='+encodeURIComponent(HND.top)+(HND.seq?'&after='+HND.seq:''))}catch(_){return}
+  HND.es=es;es.onmessage=e=>{if(HND.es!==es)return;let x=null;try{x=JSON.parse(e.data)}catch(_){}if(x&&typeof x==='object')handsTake(x)};
+  es.onerror=()=>{if(es.readyState===2&&HND.es===es)HND.es=null}}/* closed for good means nobody is linked any more, and the next state decides; a dropped line comes back by itself */
+function handsClose(){if(HND.es){try{HND.es.close()}catch(_){}HND.es=null}}
+function handsTake(x){const q=+x.seq||0;if(q){if(q<=HND.seq)return;HND.seq=q}RQ.hand=performance.now();HND.n++;HND.last={do:x.do,seq:q,t:x.t,at:Date.now()};
+  if(!S&&/^(dive|up|top|shot)$/.test(x.do)){HND.wait={x,at:performance.now()};return}
+  try{handsDo(x)}catch(_){}wake()}
+function handsDo(x){const d=x.do;
+  if(d==='2d'||d==='3d'||d==='flip'){const in3=tiltA?tiltA.to[0]>=.5:tilt>=.5,to3=d==='3d'||(d==='flip'&&!in3),dy=(to3?YAW3:0)-(in3?YAW3:0);/* the turn already made is kept: the new view's own angle, plus that turn */
+    if(HND.ya){tiltTo(to3?1:0,0,true);handsHome()}else if(HND.yt!=null){HND.yb+=dy;HND.yt=HND.yb+HND.yq/1e6;tiltTo(to3?1:0,0,true)}else{const y0=tiltA&&!tiltA.ny?tiltA.to[1]:yaw;if(y0===HND.yl){HND.yb+=dy;const y1=HND.yb+HND.yq/1e6;tiltTo(to3?1:0,y1);HND.yl=y1}/* the hand's own turn: its count goes on, so the same steps back still end exactly at the start */else tiltTo(to3?1:0,y0+dy)}
+    cue((to3?'3D':'2D')+BYH)}
+  else if(d==='dive'){const q=String(x.target||'').trim(),ql=q.toLowerCase();if(ql==='next'||ql==='prev'){handsSibling(ql==='next'?1:-1);return}
+    let a=null;if(q)a=findAgent(q);else{/* no target: the helper that worked most recently, one level down */const A=(S.agents||[]).filter(a=>a.gone==null&&AG.has(a.id)),L=A.filter(a=>a.parent==='core');a=(L.length?L:A).sort((p,n)=>(n.state==='working')-(p.state==='working')||(n.lastReport||n.born||0)-(p.lastReport||p.born||0))[0]}
+    if(a&&AG.has(a.id)){cue('into '+a.name+BYH);enterChild(a.id)}}
+  else if(d==='up'){if((S.trail||[]).length>1){cue('up'+BYH);exitChild()}}
+  else if(d==='top'){if(goTop())cue('top'+BYH)}
+  else if(d==='layers'){const o=typeof x.on==='boolean'?x.on:$('lp').hidden;if(o)openLp();else closeLp();/* the layers button's own path */cue((o?'layers open':'layers closed')+BYH)}
+  else if(d==='log'){const o=typeof x.on==='boolean'?x.on:!logOpen;setLog(o);/* the log button's own path */cue((o?'log open':'log closed')+BYH)}
+  else if(d==='zoom')handsZoom(x);
+  else if(d==='spin')handsSpin(x);
+  else if(d==='shot')handsShot(x)}
+/* next and prev: to the helper beside this one, in the order they started. Who stands beside it is known one level up, so that level is asked. */
+async function handsSibling(dir){const tr=(S&&S.trail)||[];if(tr.length<2)return;const at=root,me=S.root,par=tr[tr.length-2].id;let s=null;
+  try{const r=await fetch('/api/state?tab='+TAB+'&root='+encodeURIComponent(par),{cache:'no-store'});if(r.ok)s=await r.json()}catch(_){}
+  if(!s||root!==at)return;const L=(s.agents||[]).filter(a=>a.parent==='core'&&a.gone==null).sort((p,n)=>(p.born||0)-(n.born||0)||(p.id<n.id?-1:1)),i=L.findIndex(a=>a.id===me);
+  if(i<0||L.length<2)return;const a=L[(i+dir+L.length)%L.length];cue('into '+a.name+BYH);enterChild(a.id,true)}
+/* zoom: each step moves a target, and the view glides to it (see the frame loop), so twenty small steps a second read as one motion. About the centre, inside the page's own limits. */
+function handsZoom(x){const n=performance.now();camA=null;vel=null;
+  if(x.to===1){HND.zt=0;animTo({z:1,x:0,y:0});cue('zoom reset'+BYH);return}
+  const by=clamp(+x.by||1,.8,1.25);if(!HND.zt)HND.zs=cam.z;HND.zt=clamp((HND.zt||cam.z)*by,1,maxZ());
+  if(n-HND.zc>1200)cue('zoom'+BYH);/* said once for a whole gesture */HND.zc=n;wake()}
+function handsGlide(dt){if(dragging||camA){HND.zt=0;return}const k=RM?1:1-Math.exp(-dt/.06),c=Vc();HND.zs*=Math.exp(Math.log(HND.zt/HND.zs)*k);let z=cam.z*Math.exp(Math.log(HND.zs/cam.z)*k);
+  if(Math.abs(Math.log(HND.zt/z))<.002){z=HND.zt;HND.zt=0}else ANIM=true;
+  zoomAbout(z,c,toWorld(c));setPanView(clampV(viewOf([cam.x,cam.y]),lim(cam.z)),false);if(!HND.zt)settle()}
+/* spin: the scene turns about the orb's own axis: the picture about its centre in 2D, the turntable in 3D. It is the view's own yaw, the one a twist of two
+   fingers turns, so the hand in the air and the hand on the glass end in the same state. Each step moves a target and the view glides to it, as zoom does.
+   The target is a start plus whole millionths of a radian, so steps one way and the same steps back end exactly where they began. Counter-clockwise as the
+   picture is seen is a falling yaw. The 2D, 3D, dive, up and top commands keep the turn; spin to 0 goes back to the view's own angle, the short way round. */
+function handsLetGo(){if(HND.yt!=null||HND.ya){HND.yt=null;HND.ya=null;HND.yl=NaN}}/* the turn stops where it is, and what was still to come is dropped, not kept for the next gesture */
+function handsHome(){const D=(tiltA?tiltA.to[0]:tilt)>=.5?YAW3:0,d=wrapA(D-yaw);if(tiltA)tiltA.ny=1;HND.yt=null;HND.yb=D;HND.yq=0;HND.ya={t0:performance.now(),ms:360+640*Math.abs(d)/Math.PI,from:yaw,to:yaw+d,end:D};wake()}/* a small turn back takes a third of a second, half a turn a whole one */
+function handsSpin(x){const n=performance.now();
+  if(x.to===0){handsHome();cue('turn reset'+BYH);return}
+  const q=Math.round(clamp(+x.by||0,-.5,.5)*1e6);
+  if(HND.yt==null){/* the hand takes hold of the yaw, wherever it is and whatever was turning it */
+    if(HND.ya){HND.ya=null;HND.yb=yaw;HND.yq=0}else if(tiltA&&!tiltA.ny){tiltA.ny=1;if(tiltA.to[1]!==HND.yl){HND.yb=tiltA.to[1];HND.yq=0}}else if(yaw!==HND.yl){HND.yb=yaw;HND.yq=0}
+    HND.ys=yaw+clamp((n-YT<100?YV:0)*.06,-.6,.6)}
+  HND.yq-=q;HND.yt=HND.yb+HND.yq/1e6;
+  if(n-HND.yc>1200)cue('turn'+BYH);/* said once for a whole gesture */HND.yc=n;wake()}
+function handsTurn(dt,n){if(dragging){handsLetGo();return}/* a hand on the glass has it */const v=viewOf([cam.x,cam.y]);let y;
+  if(HND.ya){const a=HND.ya,u=RM?1:clamp((n-a.t0)/a.ms),e=u*u*u*(u*(6*u-15)+10);/* leaves and arrives at rest */if(u>=1){y=a.end;HND.ya=null;HND.yl=y}else{y=a.from+(a.to-a.from)*e;ANIM=true}}
+  else{const k=RM?1:1-Math.exp(-dt/.06);HND.ys+=(HND.yt-HND.ys)*k;y=yaw+(HND.ys-yaw)*k;if(Math.abs(HND.yt-y)<4e-4&&Math.abs(HND.yt-HND.ys)<4e-4){y=HND.yt;HND.yt=null;HND.yl=y}else ANIM=true}
+  yaw=y;setPanView(clampV(v,lim(cam.z)),false)}/* the orb's centre stays where it is on screen, also in a view that was moved aside */
+/* shot: the orb as drawn right now, on the page's own dark ground, sent to Ollo as a PNG; Ollo keeps it in its shots folder and shows it back, small */
+function handsShot(x){const q=+x.seq||0,top=HND.top;if(!q||!top||!cv.width||!cv.height)return;
+  if((sceneA<.99||fadeA)&&(x.w=(x.w||0)+1)<10){setTimeout(()=>handsShot(x),150);return}/* a level that is still fading in: wait for it */
+  cue('shot'+BYH);if(!HND.mac)return;/* the picture is taken by a page on the Mac itself: the server takes it from no other */
+  const grab=(k,cb)=>{try{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(cv.width*k));c.height=Math.max(1,Math.round(cv.height*k));const g=c.getContext('2d');g.fillStyle='#110b05';g.fillRect(0,0,c.width,c.height);g.drawImage(cv,0,0,c.width,c.height);
+    /* the words on the orb are not on the canvas: write each where it stands, so the shot reads as the orb did */
+    const r0=cv.getBoundingClientRect(),kx=c.width/(r0.width||c.width);g.textBaseline='middle';for(const d of LB.values()){const o=+d.style.opacity;if(!(o>.02)||!d.textContent)continue;const b=d.getBoundingClientRect(),cs=getComputedStyle(d),lx=(b.left-r0.left)*kx,ly=(b.top-r0.top)*kx;g.globalAlpha=o;g.fillStyle='rgba(17,11,5,.82)';g.beginPath();if(g.roundRect)g.roundRect(lx,ly,b.width*kx,b.height*kx,4*kx);else g.rect(lx,ly,b.width*kx,b.height*kx);g.fill();g.fillStyle=cs.color;g.font=cs.fontWeight+' '+f1(parseFloat(cs.fontSize)*kx)+'px system-ui,sans-serif';g.fillText(d.textContent,lx+5*kx,ly+b.height*kx/2,Math.max(1,(b.width-10)*kx))}g.globalAlpha=1;
+    c.toBlob(cb,'image/png')}catch(_){cb(null)}};
+  const put=b=>{fetch('/api/hands/shot?root='+encodeURIComponent(top)+'&shot='+q,{method:'POST',headers:{'content-type':'image/png'},body:b}).catch(()=>{})};
+  grab(1,b=>{if(!b)return;if(b.size<=SHOT_MAX)put(b);else grab(.5,b2=>{if(b2&&b2.size<=SHOT_MAX)put(b2)})})}
 const ARR=new Map(),ARR_SHOW=1500,ARR_LAND=2900;
 const flick=(i,t)=>{const x=Math.sin((Math.floor(t*22)+i*7.3)*12.9898)*43758.5453;return x-Math.floor(x)};
 function rimOf(p,now,i){const n=performance.now();let g=RIM.get(p.id);
@@ -731,8 +816,8 @@ function drawTime(now,lt){
   for(const s of[60,600,3600,21600])for(const sg of[1,-1]){const ph=phiOf(sg*s);line(P(...TPt(ph,.965)),P(...TPt(ph,1.035)),t,.55*k*lt,1,null,0)}
   const n0=P(...TPt(0));line(P(...TPt(0,.9)),P(...TPt(0,1.1)),t,lt,2.4,null,.9);
   // which way is the future on screen right now (fixes the old hover's upside-down wording)
-  const fut=P(...TPt(Math.PI/2)),futUp=fut[1]<n0[1];
-  hit(n0,5,'time:now',`Now · future ${futUp?'above':'below'}, past ${futUp?'below':'above'}`,'time',lt>.5);
+  const fut=P(...TPt(.05)),fx=fut[0]-n0[0],fy=fut[1]-n0[1],fw=Math.abs(fx)>Math.abs(fy)?(fx>0?['to the right','to the left']:['to the left','to the right']):fy<0?['above','below']:['below','above'];/* along the ring at "now", as it is drawn: sideways when the picture is turned that far */
+  hit(n0,5,'time:now',`Now · future ${fw[0]}, past ${fw[1]}`,'time',lt>.5);
   const kz=kk();
   // time-ring marks are quiet by design: small, thin, dim; your own turns and upcoming wake-ups a little stronger; counts live in the tap text
   const mark=(sec,kind,tip,tg,al=1,n=1)=>{const ph=phiOf(sec),[x,y,z]=TPt(ph),p=P(x,y,z),c0=P(0,0,0),dir=Math.atan2(c0[1]-p[1],c0[0]-p[0]),fa=sec<0?Math.max(.18,1+sec/21600):1,
@@ -757,8 +842,8 @@ function drawTime(now,lt){
     if(ts.to==null)dot(P(...TPt(p1,kr)),1.8*kz,t,.5*lt);
     hit(P(...TPt((p0+p1)/2,kr)),5,'task:'+i,`${ts.label} · ${ts.to==null?'running · '+fmtDur(s0):'ended '+fmtDur(s1)+' ago'}`,'time',lt>.5)});
   const q=T.queued||[];q.forEach((x,i)=>{const p=P(...TPt(0,1.17+i*.06));tri(p,Math.PI,4.8*kz,t,lt,true);hit(p,5,'queued:'+i,`queued message · ${fmtDur((now-x.at)/1000)} waiting`,'time',lt>.5)});
-  if(S.fork&&S.fork.at){const sec=(now-S.fork.at)/1000,ph=-phiOf(sec),[x,y]=TPt(ph),dd=Math.hypot(x,y),ux=x/dd,uy=y/dd,b=1.95;let s=Infinity;
-    if(ux<0)s=Math.min(s,(-b-x)/ux);if(ux>0)s=Math.min(s,(b-x)/ux);if(uy<0)s=Math.min(s,(-b-y)/uy);if(uy>0)s=Math.min(s,(b-y)/uy);
+  if(S.fork&&S.fork.at){const sec=(now-S.fork.at)/1000,ph=-phiOf(sec),[x,y]=TPt(ph),dd=Math.hypot(x,y),ux=x/dd,uy=y/dd,b=1.95,bx=Math.max(RT+.1,Math.min(b,HW-.12)),vx=PC.c*x-PC.s*y,vy=PC.s*x+PC.c*y,wx=PC.c*ux-PC.s*uy,wy=PC.s*ux+PC.c*uy;let s=Infinity;/* out to the edge of the frame as it is seen, so it stays in view however the picture is turned, also on a narrow screen */
+    if(wx<0)s=Math.min(s,(-bx-vx)/wx);if(wx>0)s=Math.min(s,(bx-vx)/wx);if(wy<0)s=Math.min(s,(-b-vy)/wy);if(wy>0)s=Math.min(s,(b-vy)/wy);
     const ex=x+ux*s,ey=y+uy*s;line(P(...TPt(ph,.95)),P(...TPt(ph,1.05)),MUTE,.85*lt,1.1,null,0);line(P(x,y),P(ex,ey),MUTE,.7*lt,.8,[3,4],0);
     sp(warc(ex,ey,.07,0,TAU),t,.7*lt,1.2,null,.3);sp(warc(ex,ey,.092,0,TAU),t,.35*lt,.9,[1,3],0);
     hit(P(ex-ux*.05,ey-uy*.05),8,'fork',`forked from ${S.fork.fromTitle||S.fork.from} · ${fmtDur(sec)} ago`,'time',lt>.5)}
@@ -959,13 +1044,15 @@ function frame(nowP){rafId=0;const dt=Math.min(.05,(nowP-lastNow)/1000);lastNow=
   if(vel&&!dragging){const k=K(),v=viewOf([cam.x,cam.y]),L=lim(cam.z),out=Math.abs(v[0])>L[0]+.5/k||Math.abs(v[1])>L[1]+.5/k;
     setPanView([v[0]-vel[0]*dt/k,v[1]-vel[1]*dt/k],false);const dec=Math.exp(-dt*(out?14:3.2));vel=[vel[0]*dec,vel[1]*dec];ANIM=true;
     if(Math.hypot(vel[0],vel[1])<20){vel=null;settle()}}
-  if(tiltA){const u=Math.min(1,(nowP-tiltA.t0)/450),e=1-(1-u)**3;tilt=tiltA.from[0]+(tiltA.to[0]-tiltA.from[0])*e;yaw=tiltA.from[1]+(tiltA.to[1]-tiltA.from[1])*e;sync3d();if(u>=1)tiltA=null;ANIM=true}
+  if(HND.zt)handsGlide(dt);if(HND.yt!=null||HND.ya)handsTurn(dt,nowP);
+  if(tiltA){const u=clamp((nowP-tiltA.t0)/450),e=1-(1-u)**3,end=u>=1;tilt=end?tiltA.to[0]:tiltA.from[0]+(tiltA.to[0]-tiltA.from[0])*e;if(!tiltA.ny)yaw=end?tiltA.to[1]:tiltA.from[1]+(tiltA.to[1]-tiltA.from[1])*e;sync3d();if(end)tiltA=null;ANIM=true}
+  YV=wrapA(yaw-YP)/Math.max(dt,.001);YP=yaw;YT=nowP;/* whole turns dropped on the way are not speed */
   if(fadeA){const u=RM?1:Math.min(1,(nowP-fadeA.t0)/fadeA.ms);sceneA=fadeA.from+(fadeA.to-fadeA.from)*u;if(u>=1)fadeA=null;else ANIM=true}
   for(const k of LK){const tg=OFF.has(k)?0:1;if(LA[k]!==tg){if(RM)LA[k]=tg;else{LA[k]=tg>LA[k]?Math.min(1,LA[k]+dt/.2):Math.max(0,LA[k]-dt/.2);ANIM=true}}}
   if(REV){if(performance.now()>REV.until)REV=null;else ANIM=true}
   if(S){stepRim(dt);stepAgents(dead?0:dt,tnow());cueTick(nowP)}
   upd();render(nowP);
-  if(dead&&deadA>=1&&!camA&&!vel&&!tiltA&&!fadeA)ANIM=false;else if(deadA>0)ANIM=true;
+  if(dead&&deadA>=1&&!camA&&!vel&&!tiltA&&!fadeA&&!HND.zt&&HND.yt==null&&!HND.ya)ANIM=false;else if(deadA>0)ANIM=true;
   if(ANIM||dragging)wake()}
 function render(nowP){
   const W=cv.width,H=cv.height;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -1037,6 +1124,7 @@ function sync(s,raw){
   if(!s.core){if(S||!stHTML){S=null;AG.clear();PORTS.clear();stHTML='-';$('st').textContent='No Claude Code sessions yet. The first one shows up here by itself.';hdrOpen(true);wake()}return}
   const changed=raw!==lastKey;lastKey=raw;
   const wasFirst=first;S=s;recv=performance.now();setTimeout(()=>{if(S===s)try{takeRequests(s)}catch(_){}},0);/* after this update has finished: a dive starts a fresh level */
+  try{handsSync(s)}catch(_){}
   const nm=s.mode==='plan'?'plan':'live';if(nm!==mode){if(!wasFirst)WAVE={t0:performance.now()};mode=nm;tint=mode==='plan'?SIL:AMB;document.body.className='mode-'+mode}
   if(wasFirst){BOOT0=recv;RIM.clear()}
   // arcs keep where they were drawn and slide to their new place when the ring makes room for a connector
@@ -1059,17 +1147,17 @@ let pollTimer=null,polling=false,okAt=0;
 // no answer for 4 seconds: the orb dims and stands still, clocks included, so a stopped Ollo never looks alive; it picks up again with the next answer
 const stopped=()=>offline&&performance.now()-okAt>4000;
 async function poll(){clearTimeout(pollTimer);if(document.hidden)return;const asked=root;polling=true;
-  try{const r=await fetch('/api/state'+(asked?'?root='+encodeURIComponent(asked):''),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});if(!r.ok)throw new Error(String(r.status));const txt=await r.text(),s=JSON.parse(txt);okAt=performance.now();deadT=null;
+  try{const r=await fetch('/api/state?tab='+TAB+(asked?'&root='+encodeURIComponent(asked):''),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});if(!r.ok)throw new Error(String(r.status));const txt=await r.text(),s=JSON.parse(txt);okAt=performance.now();deadT=null;
     if(asked===root){if(!root&&s.root){root=s.root;history.replaceState(history.state,'',urlFor(root))}sync(s,txt.replace(/"now":\d+,?/,''))}}
   catch(e){if(!offline){offline=true;stHTML='';$('st').innerHTML='<span class="off">offline · is the server still running?</span>'}if(deadA<1)wake()}
   polling=false;pollTimer=setTimeout(poll,1000)}
 const pollNow=()=>{clearTimeout(pollTimer);poll()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(pollTimer);if(rafId){cancelAnimationFrame(rafId);rafId=0}}else{pollNow();wake()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(pollTimer);handsClose();if(rafId){cancelAnimationFrame(rafId);rafId=0}}else{pollNow();wake()}});
 
 // ---------- levels: ?root= is the only thing that persists; browser back walks the zoom levels ----------
 const urlFor=id=>'?'+[id?'root='+encodeURIComponent(id):'',OFF.size?'layers='+[...OFF].join(','):'',TEST?'test=1':''].filter(Boolean).join('&');
-function resetLevel(){BOOT0=performance.now();RIM.clear();S=null;first=true;AG.clear();CALLDR.clear();seenEv=new Set();SC.q=[];SC.cur=null;SC.man=null;tapLbl=null;REV=null;agentF='all';LOG=[];markLog();lastKey=''}
-function enterChild(id){history.pushState({root:id,from:root},'',urlFor(id));root=id;resetLevel();vel=null;camA=null;cam={z:1.6,x:0,y:0};if(g&&g.type==='two'){g.z0=cam.z;g.d0=g.d;g.anchor=toWorld(g.m)}sceneA=0;pollNow();wake()}
+function resetLevel(){HND.zt=0;BOOT0=performance.now();RIM.clear();S=null;first=true;AG.clear();CALLDR.clear();seenEv=new Set();SC.q=[];SC.cur=null;SC.man=null;tapLbl=null;REV=null;agentF='all';LOG=[];markLog();lastKey=''}
+function enterChild(id,beside){if(beside)history.replaceState({root:id,from:history.state&&history.state.from},'',urlFor(id));/* to the helper beside this one: the way back stays the same */else history.pushState({root:id,from:root},'',urlFor(id));root=id;resetLevel();vel=null;camA=null;cam={z:1.6,x:0,y:0};if(g&&g.type==='two'){g.z0=cam.z;g.d0=g.d;g.anchor=toWorld(g.m)}sceneA=0;pollNow();wake()}
 function goUp(toId,focus){const from=root;root=toId;resetLevel();vel=null;camA=null;pendingFocus=focus?from:null;cam={z:1,x:0,y:0};if(g&&g.type==='two'){g.z0=cam.z;g.d0=g.d;g.anchor=toWorld(g.m)}sceneA=0;pollNow();wake()}
 let navPending=false;
 function exitChild(){if(navPending)return;const tr=S.trail,par=tr[tr.length-2].id;if(history.state&&history.state.from===par){navPending=true;history.back();setTimeout(()=>{navPending=false},1500);return}history.replaceState({root:par},'',urlFor(par));goUp(par,true)}
@@ -1079,7 +1167,7 @@ const hdrOpen=o=>{app.classList.toggle('hdr-open',o);$('htab').setAttribute('ari
 $('htab').addEventListener('click',e=>{e.stopPropagation();hdrOpen(!app.classList.contains('hdr-open'))});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&app.classList.contains('hdr-open')){hdrOpen(false);e.stopPropagation()}});
 $('crumbs').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;history.pushState({root:b.dataset.id},'',urlFor(b.dataset.id));goUp(b.dataset.id,false)});
-$('rootSel').onchange=e=>{const id=e.target.value;history.replaceState({root:id},'',urlFor(id));root=id;resetLevel();cam={z:1,x:0,y:0};tilt=0;yaw=0;sync3d();pollNow()};
+$('rootSel').onchange=e=>{const id=e.target.value;history.replaceState({root:id},'',urlFor(id));root=id;resetLevel();cam={z:1,x:0,y:0};handsLetGo();tilt=0;yaw=YP=0;sync3d();pollNow()};
 
 // ---------- direct manipulation (from the push model), the same on touch and mouse ----------
 const tip=$('tip');
@@ -1135,7 +1223,8 @@ document.addEventListener('gesturestart',e=>e.preventDefault());document.addEven
 function hoverAt(sx,sy){const c=cands(sx,sy)[0];cv.style.cursor=c?'pointer':'grab';const h=c&&POS.get(c.tgt);if(h&&tapLbl!==c.tgt){tip.textContent=h.text;tip.style.left=f1(sx)+'px';tip.style.top=f1(sy)+'px';tip.hidden=false}else tip.hidden=true}
 addEventListener('keydown',e=>{if(e.key!=='Escape'||/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||''))return;if(!$('lp').hidden){closeLp();return}if(tapLbl){tapLbl=null;wake()}else if(S&&S.trail&&S.trail.length>1)exitChild();else animTo({z:1,x:0,y:0})});
 function sync3d(){$('v2d').setAttribute('aria-pressed',String(tilt<.5));$('v3d').setAttribute('aria-pressed',String(tilt>=.5));layout()}
-function tiltTo(t,y){if(RM){tilt=t;yaw=y;sync3d();wake();return}tiltA={t0:performance.now(),from:[tilt,yaw],to:[t,y]};wake()}
+function tiltTo(t,y,ny){if(ny)y=yaw;/* only the tilt: the hand in the air has the turn */else{handsLetGo();yaw=y+wrapA(yaw-y)}/* the short way round: a view that was turned many times over does not unwind */
+  if(RM){tilt=t;yaw=y;sync3d();wake();return}tiltA={t0:performance.now(),from:[tilt,yaw],to:[t,y],ny:ny?1:0};wake()}
 $('v2d').addEventListener('click',()=>tiltTo(0,0));$('v3d').addEventListener('click',()=>tiltTo(1,-.35));
 /* Command+2 and Command+3 switch the view; every other Command key stays the browser's. */
 addEventListener('keydown',e=>{if(!e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;const v={2:'v2d',3:'v3d'}[e.key];if(!v)return;e.preventDefault();if(!e.repeat)$(v).click()},true);
@@ -1203,7 +1292,7 @@ const SMP={
  cues:'<circle cx="16" cy="11" r="3"/><circle cx="16" cy="11" r="7.5" opacity=".45"/>'};
 function renderLp(){$('lpList').innerHTML=LAYERS.map(([k,n])=>`<li><button role="switch" data-k="${k}" aria-checked="${!OFF.has(k)}"><svg class="smp" viewBox="0 0 32 22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">${SMP[k]}</svg><span>${esc(n)}</span><span class="sw" aria-hidden="true"></span></button></li>`).join('')}
 function placeLp(){const lp=$('lp');if(lp.hidden||isM){lp.style.left='';lp.style.top='';lp.style.bottom='';return}const b=$('layBtn').getBoundingClientRect(),w=lp.offsetWidth||300,h=lp.offsetHeight||400;
-  lp.style.left=clamp(b.left+b.width/2-w/2,8,innerWidth-w-8)+'px';lp.style.top=Math.max(8,b.top-h-10)+'px';lp.style.bottom='auto'}
+  lp.style.left=clamp(b.left+b.width/2-w/2,8,innerWidth-w-8)+'px';lp.style.top=Math.max(8,b.top-h-18)+'px';lp.style.bottom='auto'}/* the cue line stands between the panel and the buttons, and stays readable */
 function openLp(){renderLp();$('lp').hidden=false;$('layBtn').setAttribute('aria-expanded','true');placeLp();const f=$('lpList').querySelector('button');if(f)f.focus({preventScroll:true})}
 function closeLp(){if($('lp').hidden)return;$('lp').hidden=true;$('layBtn').setAttribute('aria-expanded','false')}
 $('layBtn').addEventListener('click',e=>{e.stopPropagation();$('lp').hidden?openLp():closeLp()});
@@ -1211,6 +1300,13 @@ $('lpList').addEventListener('click',e=>{const b=e.target.closest('button[data-k
   try{localStorage.setItem('ollo.layers.off',JSON.stringify([...OFF]))}catch(_){}
   history.replaceState(history.state,'',urlFor(root));if(tapLbl&&POS.get(tapLbl)&&POS.get(tapLbl).layer===k)tapLbl=null;wake()});
 document.addEventListener('pointerdown',e=>{if(!$('lp').hidden&&!e.target.closest('#lp')&&!e.target.closest('#layBtn'))closeLp()});
+/* the switch for hands control, under the layers: shown only to a page on the Mac itself, and the server takes it from no other. While it is off and a phone asks, the cue line says so once */
+function handsSw(h){const el=$('hsw'),b=$('hswB'),can=!!(h&&h.can),was=el.hidden;el.hidden=!can;if(can&&!HND.sb)b.setAttribute('aria-checked',String(!!h.on));if(was!==el.hidden&&!$('lp').hidden)placeLp();
+  const lost=can&&(h.atStart==='on'||h.atStart==='off')&&h.atStart!==(h.on?'on':'off'),says=lost?'This could not be saved: hands control will be '+h.atStart+' again when Ollo restarts.':HSW_P;if($('hswP').textContent!==says)$('hswP').textContent=says;/* a choice that will not outlast a restart is said for as long as that is so */
+  if(can&&!h.on&&h.asked&&h.asked!==HND.ask){HND.ask=h.asked;cue('hands control was asked for · it is off in layers')}}/* said without naming who: any request from the network counts */
+$('hswB').addEventListener('click',async()=>{const b=$('hswB'),to=b.getAttribute('aria-checked')!=='true';if(HND.sb)return;HND.sb=true;b.setAttribute('aria-checked',String(to));let j=null;
+  try{const r=await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({hands:to?'on':'off'})});if(r.ok)j=await r.json()}catch(_){}
+  HND.sb=false;if(j&&j.ok){b.setAttribute('aria-checked',String(j.hands==='on'));cue('hands control '+j.hands+(j.saved===false&&(j.atStart==='on'||j.atStart==='off')&&j.atStart!==j.hands?' · could not be saved, '+j.atStart+' again after a restart':''))}else{b.setAttribute('aria-checked',String(!to));cue('hands control did not change')}pollNow()});
 
 // ---------- start: fit, everything closed unless the URL asks ----------
 layout();
@@ -1221,7 +1317,7 @@ addEventListener('resize',()=>{layout();settle()});
 requestAnimationFrame(()=>requestAnimationFrame(()=>app.classList.remove('init')));
 poll();wake();
 // test hooks for automated checks only, inert unless ?test=1
-if(TEST)window.__ollo={state:()=>({z:+cam.z.toFixed(2),x:+cam.x.toFixed(3),y:+cam.y.toFixed(3),tilt:+tilt.toFixed(2),root,tap:tapLbl,labels:[...LB.values()].map(d=>d.textContent),markers:[...MK.keys()],off:[...OFF],sheet,logOpen,rq:RQ.q.length,anim:ANIM,dead:+deadA.toFixed(2)}),
+if(TEST)window.__ollo={state:()=>({z:+cam.z.toFixed(2),x:+cam.x.toFixed(3),y:+cam.y.toFixed(3),tilt:+tilt.toFixed(2),root,tap:tapLbl,labels:[...LB.values()].map(d=>d.textContent),markers:[...MK.keys()],off:[...OFF],sheet,logOpen,rq:RQ.q.length,anim:ANIM,dead:+deadA.toFixed(2),lp:!$('lp').hidden,cue:$('cue').textContent,maxZ:+maxZ().toFixed(3),zr:cam.z,yaw,tiltr:tilt,hsw:{shown:!$('hsw').hidden,on:$('hswB').getAttribute('aria-checked')==='true',says:$('hswP').textContent},hands:{mac:HND.mac,ask:HND.ask,yt:HND.yt,ya:!!HND.ya,yq:HND.yq,on:HND.on,dev:HND.dev,es:HND.es?HND.es.readyState:-1,seq:HND.seq,n:HND.n,last:HND.last,zt:HND.zt,tab:TAB}}),
   at:t=>{const h=POS.get(t);return h?[Math.round(h.x),Math.round(h.y)]:null},exact:t=>{const h=POS.get(t);return h?[h.x,h.y]:null},targets:()=>[...POS.keys()],
   cam:(z,x,y)=>{cam={z,x,y};wake()},tap:(x,y)=>{onTap(x,y,performance.now()+1e4);wake()},row:i=>rowTap(i),tilt:t=>tiltTo(t,t?-.35:0)};
 })();

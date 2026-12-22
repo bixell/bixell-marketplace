@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const PORTS = String(process.env.OLLO_PORTS || '4849,4848').split(',').map(Number).filter(Boolean);
 const LAYERS = ['calls', 'helpers', 'detail', 'health', 'think', 'plan', 'outputs', 'time', 'rim', 'cues'];
 const IMAGE = /\.(png|jpe?g|gif|webp)$/i;
